@@ -203,6 +203,9 @@ RLS Policies — fully public, no auth required:
 | Dark mode | Auto via `prefers-color-scheme`, manual toggle available |
 | Zero backend | 100% static — deploy to any CDN or static host |
 | No accounts | Zero login, zero signup, zero tracking |
+| Smart TV support | Big 10-foot UI, remote/D-pad navigation, Back key, QR code to join from a phone |
+| Old-browser safe | Supabase SDK pinned to 2.85.0 (last ES2017 build) so Tizen / webOS / Android TV browsers can run it |
+| Never stuck loading | If the realtime WebSocket can't connect, the feed falls back to polling every few seconds |
 
 ---
 
@@ -247,7 +250,7 @@ window.SUPABASE_CONFIG = {
 ```
 
 > `config.js` is gitignored and will never be committed.  
-> You can also skip this file and enter credentials via the in-app **Setup** modal — they save to localStorage.
+> The deployed `Drop.html` also carries the public anon key inline (`window.SUPABASE_CONFIG`), which is safe — access is controlled by RLS.
 
 ---
 
@@ -258,7 +261,7 @@ Drop is a fully static site — no build step, no server.
 **Netlify / Vercel (recommended)**
 1. Push the repo to GitHub — `config.js` stays out of git automatically
 2. Connect on Netlify or Vercel, set publish directory to `/`
-3. On first load, enter credentials via the in-app Setup modal
+3. Make sure `window.SUPABASE_CONFIG` in `Drop.html` points at your project
 
 **GitHub Pages**
 1. Push to GitHub
@@ -266,7 +269,19 @@ Drop is a fully static site — no build step, no server.
 3. Open at `https://<you>.github.io/<repo>/Drop.html`
 
 **Any static host (S3, Cloudflare Pages, etc.)**  
-Upload everything except `config.js`. Configure credentials via the in-app modal on first load.
+Upload everything except `config.js`.
+
+---
+
+## Smart TV
+
+Open the site in the TV's browser — TVs are detected automatically (add `?tv=1` to force TV mode, `?tv=0` to turn it off).
+
+- **Start new session** on the TV → it shows the code and a QR code
+- On your phone, scan the QR (or open the site and enter the code) and send photos / PDFs / text
+- Arrow keys move between items, **OK** opens a photo full-screen, **Back** closes it / leaves the session
+
+> If a TV is very old (Chromium older than ~58, roughly pre-2018 models), Drop shows a "browser too old" message instead of a blank screen.
 
 ---
 

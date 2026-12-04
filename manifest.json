@@ -5,11 +5,13 @@
   "start_url": "/Drop.html",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#161616",
   "theme_color": "#161616",
   "lang": "en",
-  "categories": ["utilities", "productivity"],
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "icons/icon-72.png",
@@ -73,7 +75,12 @@
       "short_name": "New",
       "description": "Start a new Drop session instantly",
       "url": "/Drop.html",
-      "icons": [{ "src": "icons/icon-96.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "icons/icon-96.png",
+          "sizes": "96x96"
+        }
+      ]
     }
   ]
 }

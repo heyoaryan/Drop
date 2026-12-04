@@ -1,151 +1,119 @@
 // Drop PWA — Service Worker
 // Strategy:
-//   - App shell (HTML, icons, manifest) → Cache-first, background update
-//   - Supabase API / Realtime → Network-only (live data, can't cache)
-//   - CDN JS (supabase SDK) → Stale-while-revalidate
-//   - Images from Supabase Storage → Cache-first with 7-day expiry
+//   - Pages (HTML navigations)       → Network-first, cached copy when offline
+//   - Same-origin static (icons etc) → Cache-first
+//   - CDN JS (pinned versions)        → Cache-first (URLs are versioned / immutable)
+//   - Supabase API / Realtime         → Never touched (live data)
+//   - Supabase Storage public images  → Cache-first, 7-day expiry
+//
+// Bump VERSION whenever this file's logic changes.
 
-const CACHE_NAME = 'drop-shell-v1';
-const RUNTIME_CACHE = 'drop-runtime-v1';
+const VERSION = 'v3';
+const SHELL_CACHE = 'drop-shell-' + VERSION;
+const RUNTIME_CACHE = 'drop-runtime-' + VERSION;
 
+// Relative to this file, so it also works when hosted under a sub-path
 const SHELL_ASSETS = [
-  '/Drop.html',
-  '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-512-maskable.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/favicon-32.png',
+  'Drop.html',
+  'manifest.json',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-512-maskable.png',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
 ];
 
-// ── Message handler (e.g. SKIP_WAITING from update toast) ───────────────────
-self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-});
-
-// ── Install: pre-cache the app shell ─────────────────────────────────────────
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(SHELL_ASSETS);
-    }).then(() => self.skipWaiting())
+    caches.open(SHELL_CACHE).then(cache =>
+      // Cache each asset on its own — one 404 must not break the whole install
+      Promise.all(SHELL_ASSETS.map(u => cache.add(u).catch(() => null)))
+    ).then(() => self.skipWaiting())
   );
 });
 
-// ── Activate: clean up old caches ────────────────────────────────────────────
 self.addEventListener('activate', event => {
-  const VALID = [CACHE_NAME, RUNTIME_CACHE];
+  const keep = [SHELL_CACHE, RUNTIME_CACHE];
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys.filter(k => !VALID.includes(k)).map(k => caches.delete(k))
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => keep.indexOf(k) === -1).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-// ── Fetch ─────────────────────────────────────────────────────────────────────
 self.addEventListener('fetch', event => {
-  const { request } = event;
-  const url = new URL(request.url);
-
-  // 1. Never intercept non-GET requests (POST/PUT/DELETE for Supabase)
+  const request = event.request;
   if (request.method !== 'GET') return;
 
-  // 2. Never intercept Supabase API or Realtime WebSocket calls
-  if (
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('supabase.in') ||
-    request.url.includes('/rest/v1/') ||
-    request.url.includes('/realtime/') ||
-    request.url.includes('/storage/v1/')
-  ) {
-    // Supabase storage public files (images) → cache-first with expiry
-    if (request.url.includes('/storage/v1/object/public/')) {
-      event.respondWith(cacheFirstWithExpiry(request, RUNTIME_CACHE, 7));
-      return;
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Supabase
+  if (/supabase\.(co|in)$/.test(url.hostname) || url.pathname.indexOf('/rest/v1/') !== -1 ||
+      url.pathname.indexOf('/realtime/') !== -1 || url.pathname.indexOf('/storage/v1/') !== -1) {
+    if (url.pathname.indexOf('/storage/v1/object/public/') !== -1) {
+      event.respondWith(cacheFirstWithExpiry(request, 7));
     }
-    // Everything else Supabase → network only
+    return; // everything else: straight to network
+  }
+
+  // Versioned CDN scripts
+  if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'unpkg.com') {
+    event.respondWith(cacheFirst(request, RUNTIME_CACHE));
     return;
   }
 
-  // 3. Supabase CDN JS (SDK) → stale-while-revalidate
-  if (
-    url.hostname.includes('cdn.jsdelivr.net') ||
-    url.hostname.includes('unpkg.com')
-  ) {
-    event.respondWith(staleWhileRevalidate(request, RUNTIME_CACHE));
+  if (url.origin !== self.location.origin) return;
+
+  // HTML pages → network-first so new deploys show up immediately
+  const accept = request.headers.get('accept') || '';
+  if (request.mode === 'navigate' || accept.indexOf('text/html') !== -1) {
+    event.respondWith(networkFirst(request));
     return;
   }
 
-  // 4. App shell assets → cache-first, fall back to network
-  event.respondWith(cacheFirst(request));
+  event.respondWith(cacheFirst(request, SHELL_CACHE));
 });
 
-// ── Strategies ────────────────────────────────────────────────────────────────
-
-// Cache-first: serve from cache, fall back to network and update cache
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-
+async function networkFirst(request) {
+  const cache = await caches.open(SHELL_CACHE);
   try {
     const response = await fetch(request);
-    if (response && response.status === 200) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
-    }
+    if (response && response.ok) cache.put(request, response.clone());
     return response;
-  } catch {
-    // Offline fallback → return cached Drop.html if available
-    const fallback = await caches.match('/Drop.html');
-    if (fallback) return fallback;
+  } catch (e) {
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    const shell = await cache.match('Drop.html');
+    if (shell) return shell;
     return new Response('Offline — please reconnect', {
       status: 503,
-      headers: { 'Content-Type': 'text/plain' }
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
     });
   }
 }
 
-// Stale-while-revalidate: serve cache immediately, refresh in background
-async function staleWhileRevalidate(request, cacheName) {
+async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
-
-  const networkFetch = fetch(request).then(response => {
-    if (response && response.status === 200) {
-      cache.put(request, response.clone());
-    }
-    return response;
-  }).catch(() => null);
-
-  return cached || networkFetch;
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.ok) cache.put(request, response.clone());
+  return response;
 }
 
-// Cache-first with day-based expiry for storage images
-async function cacheFirstWithExpiry(request, cacheName, maxAgeDays) {
-  const cache = await caches.open(cacheName);
+async function cacheFirstWithExpiry(request, maxAgeDays) {
+  const cache = await caches.open(RUNTIME_CACHE);
   const cached = await cache.match(request);
-
   if (cached) {
-    const dateHeader = cached.headers.get('date');
-    if (dateHeader) {
-      const age = (Date.now() - new Date(dateHeader).getTime()) / 86400000;
-      if (age < maxAgeDays) return cached;
-    } else {
-      return cached; // no date header, serve anyway
-    }
+    const date = cached.headers.get('date');
+    if (!date || (Date.now() - new Date(date).getTime()) / 86400000 < maxAgeDays) return cached;
   }
-
   try {
     const response = await fetch(request);
-    if (response && response.status === 200) {
-      cache.put(request, response.clone());
-    }
+    if (response && response.ok) cache.put(request, response.clone());
     return response;
-  } catch {
+  } catch (e) {
     return cached || new Response('Offline', { status: 503 });
   }
 }

@@ -31,12 +31,69 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
 <script>
+/* Supabase public config (anon key is safe to expose; access is controlled by RLS) */
 window.SUPABASE_CONFIG = {
   url: "https://zitcgjzadehzmaojzncw.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppdGNnanphZGVoem1hb2p6bmN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA2ODU5MTQsImV4cCI6MjEwNjI2MTkxNH0.REu64bjfQLpUbZ5sf0AUROCeZ_ECy2454k1lIwZQZH4"
 };
+
+/*
+ * Bootstrap — deliberately plain ES5 so it runs on every TV browser
+ * (Samsung Tizen, LG webOS, Android TV, Fire TV, Hisense VIDAA, etc.).
+ */
+(function () {
+  var root = document.documentElement;
+  var ua = navigator.userAgent || '';
+  var q = location.search || '';
+
+  // ── TV detection (override with ?tv=1 or ?tv=0) ──
+  var isTV = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|VIDAA|Hisense|Philips|NETTV|POV_TV|AFT[A-Z]|Android TV|GoogleTV|CrKey|Roku|Viera|AQUOS|Opera TV|TV Safari|Large Screen|PlayStation|Xbox/i.test(ua);
+  if (/[?&]tv=1/.test(q)) isTV = true;
+  if (/[?&]tv=0/.test(q)) isTV = false;
+  window.__DROP_TV = isTV;
+  if (isTV) root.className += ' tv kbd';
+
+  // ── Can this browser run the app? (async/await + fetch + WebSocket) ──
+  var ok = false;
+  try {
+    new Function('async function f(){await 0} const g=(a)=>`${a}`; class C{}; let {x}={x:1}; return x');
+    ok = !!(window.Promise && window.fetch && window.WebSocket);
+  } catch (e) { ok = false; }
+  window.__modernOK = ok;
+
+  // ── Load the Supabase SDK ──
+  // Pinned to 2.85.0: it is the last release compiled to ES2017. Newer builds use
+  // `?.`, `??` and `||=`, which throw a SyntaxError on Chromium < 85 — that is
+  // exactly what TV browsers run, and why the app broke on TV before.
+  // Falls back to a second CDN if the first one is blocked or slow.
+  if (!ok || !window.Promise) { window.__sdkPromise = null; return; }
+  var V = '2.85.0';
+  var urls = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@' + V + '/dist/umd/supabase.js',
+    'https://unpkg.com/@supabase/supabase-js@' + V + '/dist/umd/supabase.js'
+  ];
+  window.__sdkPromise = new Promise(function (resolve) {
+    var i = 0;
+    function ready() { return !!(window.supabase && window.supabase.createClient); }
+    function next() {
+      if (ready()) return resolve(true);
+      if (i >= urls.length) return resolve(false);
+      var s = document.createElement('script');
+      var done = false;
+      s.src = urls[i++];
+      s.async = true;
+      var timer = setTimeout(function () { if (!done) { done = true; next(); } }, 15000);
+      s.onload = function () { if (done) return; done = true; clearTimeout(timer); if (ready()) resolve(true); else next(); };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); next(); };
+      document.head.appendChild(s);
+    }
+    next();
+  });
+})();
 </script>
 <style>
 :root {
@@ -123,6 +180,7 @@ button, input, textarea {
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  padding: 14px 0;
   padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px));
   margin-top: auto;
   flex-shrink: 0;
@@ -165,6 +223,7 @@ button, input, textarea {
   font-size: 10px;
 }
 #app .foot {
+  padding: 8px 0;
   padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
   gap: 4px;
 }
@@ -335,7 +394,7 @@ button, input, textarea {
 /* Session Starting Screen */
 #session-starting {
   position: fixed;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   background: transparent;
   z-index: 150;
   display: flex;
@@ -361,7 +420,7 @@ button, input, textarea {
 }
 .starting-ring {
   position: absolute;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   border-radius: 50%;
   border: 2px solid var(--ln);
   border-top-color: var(--tx);
@@ -425,28 +484,6 @@ button, input, textarea {
 }
 .join input:focus {
   border-color: var(--tx);
-}
-
-/* Supabase Notice banner */
-.config-banner {
-  background: var(--accent-card);
-  border: 1px dashed var(--mut);
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 24px;
-  font-size: 13.5px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.config-banner .txt {
-  line-height: 1.4;
-}
-.config-banner b {
-  display: block;
-  font-size: 14px;
-  margin-bottom: 2px;
 }
 
 /* App Header */
@@ -764,7 +801,7 @@ textarea {
 /* Drag & Drop Overlay */
 #dropzone {
   position: fixed;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   background: rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(4px);
   z-index: 100;
@@ -800,7 +837,7 @@ textarea {
 /* Modal Dialog */
 .modal-backdrop {
   position: fixed;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(3px);
   z-index: 200;
@@ -874,18 +911,6 @@ textarea {
   justify-content: flex-end;
   gap: 10px;
 }
-.sql-box {
-  background: var(--accent-card);
-  border: 1px solid var(--ln);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
-}
-
 @media (min-width: 700px) {
   .wrap { padding: 0 8px; }
   #home h1 { font-size: 46px; }
@@ -898,7 +923,7 @@ textarea {
 /* Home background canvas */
 #home-bg {
   position: fixed;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   pointer-events: none;
   z-index: 0;
   opacity: 1;
@@ -918,6 +943,7 @@ textarea {
 /* ── PWA Install Banner ──────────────────────────────────────────────────── */
 #install-banner {
   position: fixed;
+  bottom: 20px;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(120%);
@@ -1010,7 +1036,7 @@ textarea {
 /* ── Page Load Splash ───────────────────────────────────────────────────── */
 #page-splash {
   position: fixed;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   background: var(--bg);
   z-index: 9999;
   display: flex;
@@ -1035,7 +1061,7 @@ textarea {
 }
 .splash-ring {
   position: absolute;
-  inset: 0;
+  top:0;right:0;bottom:0;left:0;
   border-radius: 50%;
   border: 2px solid transparent;
   border-top-color: var(--tx);
@@ -1044,7 +1070,7 @@ textarea {
 }
 .splash-ring-outer {
   position: absolute;
-  inset: -10px;
+  top:-10px;right:-10px;bottom:-10px;left:-10px;
   border-radius: 50%;
   border: 1.5px solid transparent;
   border-top-color: var(--mut);
@@ -1107,39 +1133,187 @@ textarea {
   border-top-color: var(--tx) !important;
 }
 
-/* ── PWA Splash / Update Toast ───────────────────────────────────────────── */
-#sw-update-toast {
+
+/* ── Home messages (errors / unsupported browser) ───────────────────────── */
+.home-msg {
+  min-height: 20px;
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--danger);
+  text-align: center;
+}
+.home-msg:empty { display: none; }
+
+/* ── Keyboard / remote focus ring ───────────────────────────────────────── */
+:root { --focus: #3b82f6; }
+button:focus, a:focus, [tabindex]:focus { outline: none; }
+html.kbd button:focus,
+html.kbd a:focus,
+html.kbd [tabindex]:focus,
+html.kbd .menu label:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+html.kbd textarea:focus { outline: none; }
+html.kbd .comp:focus-within,
+html.kbd .join input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(59,130,246,.35); }
+.it .txt[tabindex], .it .file-card[tabindex] { border-radius: 8px; }
+
+/* ── Lightbox (full-screen image viewer, works with remote Back key) ───── */
+#lb {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%) translateY(-120%);
-  background: var(--tx);
-  color: var(--bg);
-  border-radius: 10px;
-  padding: 10px 16px;
-  font-size: 13px;
-  font-weight: 500;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: rgba(0,0,0,.94);
+  z-index: 500;
   display: flex;
   align-items: center;
-  gap: 10px;
-  z-index: 400;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
-  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-  white-space: nowrap;
+  justify-content: center;
+  padding: 56px 16px 16px;
 }
-#sw-update-toast.visible {
-  transform: translateX(-50%) translateY(0);
-}
-#sw-update-toast button {
-  background: var(--bg);
-  color: var(--tx);
-  border: 0;
+#lb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
   border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
+}
+#lb-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  font-size: 14px;
   cursor: pointer;
 }
+
+/* ── Invite modal ───────────────────────────────────────────────────────── */
+.inv-code {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: .25em;
+  text-align: center;
+  margin: 4px 0 6px;
+}
+.inv-link {
+  text-align: center;
+  color: var(--mut);
+  word-break: break-all;
+  font-size: 13px;
+}
+.qr-box {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 4px;
+}
+.qr-box svg {
+  width: 200px;
+  height: 200px;
+  background: #fff;
+  border-radius: 10px;
+  display: block;
+}
+.qr-box:empty { display: none; }
+.tv-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  margin-top: 8px;
+  text-align: left;
+}
+.tv-join .qr-box { margin: 0; }
+.tv-join .qr-box svg { width: 180px; height: 180px; }
+.none .qr-box svg { opacity: 1; }
+html.tv .none .tv-join .steps { display: block; font-size: 22px; line-height: 1.7; color: var(--mut); margin: 0; }
+html.tv .none .tv-join .steps b { display: inline; font-size: inherit; font-weight: 600; color: var(--tx); }
+
+/* ── Flex `gap` fallback for old TV browsers (Chromium < 84) ────────────── */
+.no-gap header > * + *,
+.no-gap header .l > * + *,
+.no-gap header .r > * + *,
+.no-gap .join > * + *,
+.no-gap .comp > * + *,
+.no-gap .file-card > * + *,
+.no-gap .status-pill > * + *,
+.no-gap .foot-links > * + *,
+.no-gap .tv-join > * + *,
+.no-gap .modal-foot > * + * { margin-left: 10px; }
+.no-gap .acts > * + * { margin-left: 16px; }
+.no-gap .foot > * + *,
+.no-gap .starting-text > * + *,
+.no-gap .none > * + * { margin-top: 8px; }
+.no-gap #session-starting > * + *,
+.no-gap #page-splash > * + * { margin-top: 24px; }
+
+/* ── TV (10-foot UI) ─────────────────────────────────────────────────────── */
+html.tv body { font-size: 22px; }
+html.tv .wrap { max-width: 1100px; padding: 0 48px; }
+html.tv #home h1 { font-size: 88px; gap: 18px; }
+html.tv .h1-tag { font-size: 24px; padding-bottom: 10px; }
+html.tv #home p { font-size: 26px; margin-bottom: 44px; }
+html.tv .solid,
+html.tv .big,
+html.tv .join input { height: 72px; font-size: 26px; border-radius: 14px; }
+html.tv .big { margin-top: 18px; }
+html.tv #home .join { margin-top: 18px; }
+html.tv .ghost { height: 56px; font-size: 22px; padding: 0 26px; border-radius: 12px; }
+html.tv .txtb { font-size: 20px; padding: 10px 14px; border-radius: 8px; }
+html.tv header { padding: 24px 0; }
+html.tv .lbl { font-size: 16px; }
+html.tv .code { font-size: 44px; }
+html.tv .status-pill { font-size: 16px; padding: 6px 14px; border-radius: 20px; }
+html.tv .dot { width: 12px; height: 12px; }
+html.tv #feed { scroll-behavior: auto; }
+html.tv .it { padding: 24px 0; animation: none; }
+html.tv .it .txt { font-size: 30px; line-height: 1.45; }
+html.tv .it img { max-height: 62vh; border-radius: 12px; }
+html.tv .file-card { padding: 18px 20px; border-radius: 14px; }
+html.tv .file-icon { width: 60px; height: 66px; font-size: 14px; }
+html.tv .file-icon svg { width: 26px; height: 26px; }
+html.tv .file-meta .nm { font-size: 24px; }
+html.tv .file-meta .sub { font-size: 18px; }
+html.tv .none b { font-size: 30px; }
+html.tv .none span { font-size: 22px; }
+html.tv #msg { font-size: 20px; min-height: 34px; }
+html.tv .comp { padding: 10px 12px; border-radius: 18px; }
+html.tv textarea { font-size: 24px; max-height: 200px; }
+html.tv .comp .solid { height: 60px; font-size: 22px; padding: 0 28px; }
+html.tv .foot-links { font-size: 18px; }
+html.tv .c1 { font-size: 18px; }
+html.tv .home-msg { font-size: 22px; }
+html.tv .modal { max-width: 760px; }
+html.tv .modal-head h2 { font-size: 28px; }
+html.tv .modal-body { font-size: 20px; }
+html.tv .inv-code { font-size: 72px; }
+html.tv .inv-link { font-size: 20px; }
+html.tv .qr-box svg { width: 260px; height: 260px; }
+html.tv #lb-close { height: 56px; font-size: 20px; padding: 0 24px; top: 20px; right: 20px; }
+html.tv button:focus,
+html.tv a:focus,
+html.tv [tabindex]:focus {
+  outline: 4px solid var(--focus);
+  outline-offset: 4px;
+}
+/* Heavy effects off on TV — weak TV chips lag badly with these */
+html.tv #home-bg,
+html.tv .plus,
+html.tv #dropzone,
+html.tv #install-banner,
+html.tv .no-tv { display: none !important; }
+html.tv .modal-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0,0,0,.8); }
+html.tv .c1 b,
+html.tv .ln,
+html.tv .c2 { animation: none !important; opacity: 1; transform: none; filter: none; }
+html.tv .ln { width: 32px; }
+html.tv .splash-icon-core,
+html.tv .splash-ring-outer { animation: none; }
+html:not(.tv) .tv-only { display: none !important; }
 </style>
 </head>
 <body>
@@ -1158,6 +1332,38 @@ textarea {
   <span class="splash-wordmark">Drop</span>
   <span class="splash-sub">Instant Share</span>
 </div>
+<script>
+/* Splash: hide as soon as the DOM is ready, never wait for CDN scripts or images.
+   Hard 3s cap so a slow TV network can never leave the user stuck on it. ES5 on purpose. */
+(function () {
+  var s = document.getElementById('page-splash');
+  var t0 = Date.now();
+  var gone = false;
+  function hide() {
+    if (gone || !s) return;
+    gone = true;
+    s.className += ' hidden';
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 600);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(hide, Math.max(0, 500 - (Date.now() - t0)));
+  });
+  setTimeout(hide, 3000);
+
+  // Flex `gap` support check (missing on Chromium < 84, common on TVs)
+  try {
+    var f = document.createElement('div');
+    f.style.display = 'flex';
+    f.style.flexDirection = 'column';
+    f.style.rowGap = '1px';
+    f.appendChild(document.createElement('div'));
+    f.appendChild(document.createElement('div'));
+    document.body.appendChild(f);
+    if (f.scrollHeight !== 1) document.documentElement.className += ' no-gap';
+    document.body.removeChild(f);
+  } catch (e) {}
+})();
+</script>
 
 <!-- Drag and drop whole-window overlay -->
 <div id="dropzone">
@@ -1184,9 +1390,10 @@ textarea {
     <button class="solid" id="new">Start new session</button>
     <button class="ghost big" id="jb">Join with code</button>
     <div class="join hide" id="jr">
-      <input id="jc" class="mono" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Session code">
+      <input id="jc" class="mono" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" aria-label="Session code">
       <button class="solid" id="go">Go</button>
     </div>
+    <div class="home-msg" id="home-msg" role="alert"></div>
   </div>
   <div class="foot">
     <div class="foot-links">
@@ -1197,7 +1404,7 @@ textarea {
       <span class="dot-sep">•</span>
       <a href="privacy.html" class="foot-link">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Privacy & Security
+        Privacy &amp; Security
       </a>
     </div>
     <span class="c1">© 2026 Drop — All rights reserved.</span>
@@ -1226,7 +1433,7 @@ textarea {
     <div class="l">
       <span class="lbl">Session</span>
       <span class="code mono" id="cd"></span>
-      <div class="status-pill" id="st-pill" title="Supabase status">
+      <div class="status-pill" id="st-pill" title="Connection status">
         <span class="dot" id="st-dot"></span>
         <span id="st-txt">Connecting</span>
       </div>
@@ -1237,293 +1444,420 @@ textarea {
     </div>
   </header>
   <div id="feed"></div>
-  <div id="msg"></div>
+  <div id="msg" role="status" aria-live="polite"></div>
   <div class="comp">
     <div class="menu hide" id="mn">
-      <label>
+      <label tabindex="0" data-for="ph">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
         Photo
-        <input id="ph" type="file" accept="image/*" hidden>
+        <input id="ph" type="file" accept="image/*" hidden tabindex="-1">
       </label>
-      <label>
+      <label tabindex="0" data-for="fl">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         PDF / File
-        <input id="fl" type="file" accept=".pdf,application/pdf,.txt,.doc,.docx,.zip,.png,.jpg,.jpeg,.webp" hidden>
+        <input id="fl" type="file" accept=".pdf,application/pdf,.txt,.doc,.docx,.zip,.png,.jpg,.jpeg,.webp" hidden tabindex="-1">
       </label>
     </div>
     <button class="plus" id="pl" aria-label="Attach">+</button>
     <textarea id="t" rows="1" placeholder="Type or paste a message..."></textarea>
     <button class="solid" id="send">Send</button>
   </div>
-  <div class="foot" style="--d2:.2s">
-  </div>
+  <div class="foot"></div>
 </section>
-<div id="cfg-modal" class="modal-backdrop hide">
+
+<!-- Invite modal -->
+<div id="inv-modal" class="modal-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="inv-title">
   <div class="modal">
     <div class="modal-head">
-      <h2>Supabase Settings</h2>
-      <button class="txtb" id="close-cfg-btn" style="font-size:20px;line-height:1">✕</button>
+      <h2 id="inv-title">Invite to session</h2>
+      <button class="txtb" id="inv-close" aria-label="Close" style="font-size:20px;line-height:1">✕</button>
     </div>
     <div class="modal-body">
-      <p style="margin-top:0">Configure your Supabase Project URL and public anon key below, or set them in your local <code>config.js</code> file.</p>
-      
-      <div class="field">
-        <label for="cfg-url">Supabase Project URL</label>
-        <input id="cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co" spellcheck="false">
-      </div>
-
-      <div class="field">
-        <label for="cfg-key">Supabase Public Anon Key</label>
-        <input id="cfg-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." spellcheck="false">
-        <span class="hint">Supabase Dashboard ➔ Project Settings ➔ API</span>
-      </div>
-
-      <div class="sql-box">
-        <span>Database Schema & Storage Bucket setup</span>
-        <button class="ghost" id="copy-sql-btn" style="height:30px;font-size:12px">Copy SQL</button>
-      </div>
+      <div class="inv-code mono" id="inv-code"></div>
+      <div class="inv-link" id="inv-link"></div>
+      <div class="qr-box" id="inv-qr"></div>
+      <p class="inv-link" style="margin:8px 0 0">Scan with your phone, or open the link and enter the code.</p>
     </div>
     <div class="modal-foot">
-      <button class="ghost" id="test-cfg-btn">Test Connection</button>
-      <button class="solid" id="save-cfg-btn">Save & Reload</button>
+      <button class="ghost no-tv" id="inv-copy">Copy link</button>
+      <button class="solid" id="inv-done">Done</button>
     </div>
   </div>
 </div>
 
+<!-- Lightbox -->
+<div id="lb" class="hide" role="dialog" aria-modal="true" aria-label="Photo">
+  <button id="lb-close">✕ Close</button>
+  <img id="lb-img" alt="">
+</div>
+
+<!-- PWA Install Banner -->
+<div id="install-banner" role="complementary" aria-label="Install Drop app">
+  <div class="ib-icon">
+    <img src="icons/icon-192.png" alt="Drop icon" width="44" height="44">
+  </div>
+  <div class="ib-text">
+    <div class="ib-title">Add Drop to Home Screen</div>
+    <div class="ib-sub">Quick access · No browser UI</div>
+  </div>
+  <div class="ib-actions">
+    <button class="ib-install" id="ib-install-btn">Install</button>
+    <button class="ib-dismiss" id="ib-dismiss-btn" aria-label="Dismiss">✕</button>
+  </div>
+</div>
+
 <script>
-// ── Page Load Splash ────────────────────────────────────────────────────────
+/* Old-browser notice (ES5) */
 (function () {
-  const splash = document.getElementById('page-splash');
-  if (!splash) return;
-
-  function hideSplash() {
-    splash.classList.add('hidden');
-    // Remove from DOM after transition so it doesn't block interaction
-    setTimeout(() => splash.remove(), 600);
-  }
-
-  // Hide as soon as DOM is ready + short min display time (so it doesn't flash)
-  const minDisplay = 600; // ms — feel of polish without being annoying
-  const startTime = Date.now();
-
-  if (document.readyState === 'complete') {
-    const elapsed = Date.now() - startTime;
-    setTimeout(hideSplash, Math.max(0, minDisplay - elapsed));
-  } else {
-    window.addEventListener('load', () => {
-      const elapsed = Date.now() - startTime;
-      setTimeout(hideSplash, Math.max(0, minDisplay - elapsed));
-    });
-  }
+  if (window.__modernOK) return;
+  var m = document.getElementById('home-msg');
+  m.textContent = 'This browser is too old to run Drop. Please update the TV/browser software, or open Drop on a newer device.';
+  document.getElementById('new').disabled = true;
+  document.getElementById('jb').disabled = true;
 })();
+</script>
 
-// Staggered letters footer animation
-document.querySelectorAll('.c1').forEach(el => {
-  const t = el.textContent;
-  el.textContent = '';
-  el.setAttribute('aria-label', t);
-  [...t].forEach((ch, i) => {
-    const b = document.createElement('b');
-    b.style.setProperty('--i', i);
-    b.textContent = ch;
-    el.appendChild(b);
-  });
-  const f = el.parentNode;
-  const d = t.length * 0.045 + 0.5;
-  f.style.setProperty('--d1', d + 's');
-  f.style.setProperty('--d2', (d + 0.5) + 's');
-});
+<script>
+/*
+ * Main app. Kept to ES2017 syntax (no `?.`, `??`, optional catch binding,
+ * object spread) so it parses on the same browsers as the pinned SDK.
+ */
+(function () {
+'use strict';
+if (!window.__modernOK) return;
 
+const IS_TV = !!window.__DROP_TV;
 const $ = id => document.getElementById(id);
-const say = m => $('msg').textContent = m || '';
+const root = document.documentElement;
 
-let sbClient = null;
-let realtimeChannel = null;
-let activeCode = '';
-let busy = false;
-let first = true;
-let currentItems = [];
+// ── Small helpers ───────────────────────────────────────────────────────────
+let msgTimer = 0;
+function say(m, ms) {
+  clearTimeout(msgTimer);
+  $('msg').textContent = m || '';
+  if (m && ms) msgTimer = setTimeout(() => { $('msg').textContent = ''; }, ms);
+}
+function homeSay(m) { $('home-msg').textContent = m || ''; }
 
-// Determine Supabase configuration
-function getSupabaseConfig() {
-  const fileUrl = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url) || '';
-  const fileKey = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.anonKey) || '';
-
-  const url = fileUrl.trim();
-  const anonKey = fileKey.trim();
-  const isConfigured = url.startsWith('http') && anonKey.length > 20 && !url.includes('YOUR_SUPABASE_URL');
-  return { url, anonKey, isConfigured };
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
 }
 
-function initSupabaseClient() {
-  const { url, anonKey, isConfigured } = getSupabaseConfig();
+function withTimeout(p, ms, label) {
+  let t;
+  return Promise.race([
+    Promise.resolve(p),
+    new Promise((_, rej) => { t = setTimeout(() => rej(new Error((label || 'Request') + ' timed out')), ms); })
+  ]).then(v => { clearTimeout(t); return v; }, e => { clearTimeout(t); throw e; });
+}
 
-  if (!isConfigured) {
-    updateStatus('err', 'Config Needed');
-    return false;
-  }
+function fmtSize(n) {
+  if (!n) return 'File';
+  if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
 
-  try {
-    const createClientFn = (window.supabase && window.supabase.createClient) || (typeof createClient !== 'undefined' ? createClient : null);
-    if (createClientFn) {
-      sbClient = createClientFn(url, anonKey, {
-        realtime: {
-          params: {
-            eventsPerSecond: 10
-          }
-        }
-      });
-      return true;
-    } else {
-      console.error('Supabase SDK not loaded yet');
-      updateStatus('err', 'SDK Missing');
-    }
-  } catch (err) {
-    console.error('Supabase init error:', err);
-    updateStatus('err', 'Init Error');
-  }
-  return false;
+function isTouchDevice() {
+  try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; }
+}
+
+function joinUrl(code) {
+  return location.origin + location.pathname + location.search.replace(/[?&]tv=[01]/, '') + '#' + code;
+}
+
+// Keyboard vs mouse: only show focus rings when navigating by keys / remote
+if (!IS_TV) {
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab' || (e.key && e.key.indexOf('Arrow') === 0)) root.classList.add('kbd');
+  }, true);
+  document.addEventListener('mousedown', () => root.classList.remove('kbd'), true);
+  document.addEventListener('touchstart', () => root.classList.remove('kbd'), { passive: true, capture: true });
+}
+
+// Staggered letters footer animation (skipped on TV: blur filters lag on TV chips)
+if (!IS_TV) {
+  document.querySelectorAll('.c1').forEach(el => {
+    const t = el.textContent;
+    el.textContent = '';
+    el.setAttribute('aria-label', t);
+    Array.prototype.forEach.call(t, (ch, i) => {
+      const b = document.createElement('b');
+      b.style.setProperty('--i', i);
+      b.textContent = ch;
+      el.appendChild(b);
+    });
+    const f = el.parentNode;
+    const d = t.length * 0.045 + 0.5;
+    f.style.setProperty('--d1', d + 's');
+    f.style.setProperty('--d2', (d + 0.5) + 's');
+  });
+}
+
+// ── State ───────────────────────────────────────────────────────────────────
+const S = {
+  sb: null,
+  channel: null,
+  code: '',
+  items: [],
+  sig: '',
+  busy: false,
+  first: true,
+  live: false,
+  entering: false,
+  gen: 0,          // bumps on every enter/leave so stale callbacks are ignored
+  pollTimer: 0,
+  revealTimer: 0,
+  loadError: false
+};
+
+// ── Supabase ────────────────────────────────────────────────────────────────
+async function getClient() {
+  if (S.sb) return S.sb;
+  const ok = window.__sdkPromise ? await window.__sdkPromise : false;
+  if (!ok || !window.supabase || !window.supabase.createClient) throw new Error('SDK failed to load');
+  const cfg = window.SUPABASE_CONFIG || {};
+  if (!cfg.url || !cfg.anonKey) throw new Error('Supabase config missing');
+  S.sb = window.supabase.createClient(cfg.url, cfg.anonKey, {
+    // No login in this app — turn auth storage off. Also stops the SDK from
+    // trying to read our #1234 hash as an auth redirect.
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    realtime: { params: { eventsPerSecond: 10 } }
+  });
+  return S.sb;
+}
+
+async function fetchItems(code) {
+  // Newest 100, shown oldest → newest (the old query returned the OLDEST 80,
+  // so new messages stopped appearing once a session had more than 80 items)
+  const res = await withTimeout(
+    S.sb.from('drop_items').select('*')
+      .eq('session_code', code)
+      .order('created_at', { ascending: false })
+      .limit(100),
+    12000, 'Loading'
+  );
+  if (res.error) throw res.error;
+  return (res.data || []).reverse();
+}
+
+function sortItems(list) {
+  return list.sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+}
+
+function setItems(list) {
+  const sig = list.map(i => i.id).join(',');
+  S.items = list;
+  if (sig === S.sig && !S.first) return;
+  S.sig = sig;
+  draw();
+}
+
+function addItem(item) {
+  if (!item || S.items.some(i => i.id === item.id)) return;
+  setItems(sortItems(S.items.concat([item])));
 }
 
 function updateStatus(state, label) {
-  const dot = $('st-dot');
-  const txt = $('st-txt');
-  dot.className = 'dot ' + (state || '');
-  txt.textContent = label || '';
+  $('st-dot').className = 'dot ' + (state || '');
+  $('st-txt').textContent = label || '';
 }
 
-const mkCode = () => String(Math.floor(Math.random() * 9000) + 1000);
+// ── Screens ─────────────────────────────────────────────────────────────────
+function showScreen(name) {
+  $('home').classList.toggle('hide', name !== 'home');
+  $('session-starting').classList.toggle('hide', name !== 'starting');
+  $('app').classList.toggle('hide', name !== 'app');
+  if (name === 'home') orbs.start(); else orbs.stop();
+}
 
-// Session Enter & Leave
-async function enter(c) {
-  activeCode = c;
-  location.hash = c;
-  first = true;
-  currentItems = [];
+function appVisible() { return !$('app').classList.contains('hide'); }
 
-  // Show starting screen, hide home
-  $('home').classList.add('hide');
-  $('session-starting').classList.remove('hide');
-  $('app').classList.add('hide');
+function reveal() {
+  if (appVisible()) return;
+  showScreen('app');
+  $('cd').textContent = S.code;
+  S.first = true;
+  draw();
+  if (S.loadError) say('Could not load earlier items — retrying…');
+  if (!IS_TV && !isTouchDevice()) $('t').focus();
+}
 
-  // Wait for Supabase SDK if not yet loaded (TV / slow browsers)
-  let attempts = 0;
-  while (!(window.supabase && window.supabase.createClient) && attempts < 20) {
-    await new Promise(r => setTimeout(r, 200));
-    attempts++;
-  }
+// ── Enter / leave session ───────────────────────────────────────────────────
+async function enter(code) {
+  if (!/^\d{4}$/.test(code)) return;
+  if (S.code === code && (S.entering || appVisible())) return;
+  if (S.code) teardown();
 
-  if (!sbClient && !initSupabaseClient()) {
-    $('session-starting').classList.add('hide');
-    $('home').classList.remove('hide');
-    say('Supabase connection failed — check config');
+  const gen = ++S.gen;
+  S.entering = true;
+  S.code = code;
+  S.items = [];
+  S.sig = '';
+  S.first = true;
+  S.live = false;
+  S.loadError = false;
+  homeSay('');
+  if (location.hash !== '#' + code) location.hash = code;
+  showScreen('starting');
+
+  try {
+    await getClient();
+  } catch (err) {
+    console.error(err);
+    if (gen !== S.gen) return;
+    S.entering = false;
+    S.code = '';
+    history.replaceState(null, '', location.pathname + location.search);
+    showScreen('home');
+    homeSay('Could not connect. Check your internet connection and try again.');
     return;
   }
-
+  if (gen !== S.gen) return;
   updateStatus('warn', 'Connecting');
 
-  await loadInitialItems(c);
-  subscribeRealtime(c);
+  try {
+    S.items = await fetchItems(code);
+  } catch (err) {
+    console.error('Fetch error:', err);
+    S.loadError = true;
+  }
+  if (gen !== S.gen) return;
+  S.entering = false;
+
+  subscribe(code, gen);
+
+  // Never leave the user stuck on the spinner: if realtime (WebSocket) hasn't
+  // connected in 6s — common on TV / restrictive networks — show the session
+  // anyway and keep it in sync by polling until the socket comes up.
+  S.revealTimer = setTimeout(() => {
+    if (gen !== S.gen || S.live) return;
+    reveal();
+    updateStatus('warn', 'Syncing');
+    startPolling(gen);
+  }, 6000);
+  if (S.loadError) startPolling(gen);
 }
 
-function leave() {
+function teardown() {
+  S.gen++;
+  clearTimeout(S.revealTimer);
+  stopPolling();
+  S.live = false;
+  S.entering = false;
+  if (S.channel && S.sb) {
+    try { S.sb.removeChannel(S.channel); } catch (e) {}
+  }
+  S.channel = null;
+}
+
+function leave(fromHistory) {
+  teardown();
+  S.code = '';
+  S.items = [];
+  S.sig = '';
+  closeLightbox(true);
+  closeInvite();
+  if (!fromHistory && location.hash) history.replaceState(null, '', location.pathname + location.search);
   $('jb').classList.remove('hide');
   $('jr').classList.add('hide');
   $('jc').value = '';
-  
-  if (realtimeChannel && sbClient) {
-    sbClient.removeChannel(realtimeChannel);
-    realtimeChannel = null;
-  }
-
-  activeCode = '';
-  currentItems = [];
-  history.replaceState(null, '', location.pathname);
-  $('app').classList.add('hide');
-  $('session-starting').classList.add('hide');
-  $('home').classList.remove('hide');
   $('feed').textContent = '';
+  $('t').value = '';
   say('');
+  showScreen('home');
+  if (IS_TV) $('new').focus();
 }
 
-// Fetch Initial Items
-async function loadInitialItems(c) {
+// ── Realtime + polling fallback ─────────────────────────────────────────────
+function subscribe(code, gen) {
+  const sb = S.sb;
+  if (S.channel) { try { sb.removeChannel(S.channel); } catch (e) {} }
+
+  const ch = sb.channel('session-' + code);
+  ch.on('postgres_changes',
+    { event: '*', schema: 'public', table: 'drop_items', filter: 'session_code=eq.' + code },
+    payload => {
+      if (gen !== S.gen) return;
+      if (payload.eventType === 'INSERT') {
+        addItem(payload.new);
+      } else if (payload.eventType === 'DELETE') {
+        const id = payload.old && payload.old.id;
+        if (id) setItems(S.items.filter(i => i.id !== id));
+      } else if (payload.eventType === 'UPDATE') {
+        setItems(S.items.map(i => (i.id === payload.new.id ? payload.new : i)));
+      }
+    }
+  ).subscribe(status => {
+    if (gen !== S.gen) return;
+    if (status === 'SUBSCRIBED') {
+      const wasShown = appVisible();
+      S.live = true;
+      clearTimeout(S.revealTimer);
+      stopPolling();
+      updateStatus('live', 'Live');
+      reveal();
+      // After a reconnect, pull anything we missed while disconnected
+      if (wasShown || S.loadError) resync();
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      S.live = false;
+      updateStatus('warn', 'Syncing');
+      reveal();
+      startPolling(gen);
+    }
+  });
+  S.channel = ch;
+}
+
+async function resync() {
+  const gen = S.gen;
+  if (!S.code || !S.sb) return;
   try {
-    const { data, error } = await sbClient
-      .from('drop_items')
-      .select('*')
-      .eq('session_code', c)
-      .order('created_at', { ascending: true })
-      .limit(80);
-
-    if (error) throw error;
-    currentItems = data || [];
+    const list = await fetchItems(S.code);
+    if (gen !== S.gen) return;
+    if (S.loadError) { S.loadError = false; say(''); }
+    setItems(list);
+    if (!S.live) updateStatus('live', 'Connected');
   } catch (err) {
-    console.error('Fetch error:', err);
-    // App will be revealed when subscribe resolves; show error in msg bar after reveal
-    setTimeout(() => say('Failed to load items (Check schema / RLS policies)'), 100);
-    updateStatus('err', 'Load Error');
+    if (gen !== S.gen) return;
+    if (!S.live) updateStatus('err', 'Offline');
   }
 }
 
-// Subscribe to Supabase Realtime
-function subscribeRealtime(c) {
-  if (realtimeChannel && sbClient) {
-    sbClient.removeChannel(realtimeChannel);
-  }
-
-  realtimeChannel = sbClient
-    .channel(`session-${c}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'drop_items',
-        filter: `session_code=eq.${c}`
-      },
-      (payload) => {
-        if (payload.eventType === 'INSERT') {
-          if (!currentItems.some(i => i.id === payload.new.id)) {
-            currentItems.push(payload.new);
-            draw(currentItems);
-          }
-        } else if (payload.eventType === 'DELETE') {
-          currentItems = currentItems.filter(i => i.id !== payload.old.id);
-          draw(currentItems);
-        } else if (payload.eventType === 'UPDATE') {
-          const idx = currentItems.findIndex(i => i.id === payload.new.id);
-          if (idx !== -1) {
-            currentItems[idx] = payload.new;
-            draw(currentItems);
-          }
-        }
-      }
-    )
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        // Now we're live — reveal the app and hide the starting screen
-        $('session-starting').classList.add('hide');
-        $('app').classList.remove('hide');
-        $('cd').textContent = activeCode;
-        $('feed').innerHTML = '';
-        draw(currentItems);
-        updateStatus('live', 'Live');
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        // Show app anyway on error so user isn't stuck
-        $('session-starting').classList.add('hide');
-        $('app').classList.remove('hide');
-        $('cd').textContent = activeCode;
-        $('feed').innerHTML = '';
-        draw(currentItems);
-        updateStatus('err', 'Realtime Err');
-      } else {
-        updateStatus('warn', status.toLowerCase());
-      }
-    });
+function startPolling(gen) {
+  if (S.pollTimer || gen !== S.gen) return;
+  const tick = () => {
+    if (gen !== S.gen || S.live) { stopPolling(); return; }
+    if (!document.hidden) resync();
+  };
+  S.pollTimer = setInterval(tick, 3500);
+  tick();
+}
+function stopPolling() {
+  if (S.pollTimer) clearInterval(S.pollTimer);
+  S.pollTimer = 0;
 }
 
-// Action button handlers
+// TV wakes from standby / tab comes back / network returns → catch up
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.code && appVisible()) resync();
+});
+window.addEventListener('online', () => { if (S.code && appVisible()) resync(); });
+
+// Browser/remote Back + shared links (#1234)
+window.addEventListener('hashchange', () => {
+  const h = location.hash.replace('#', '');
+  if (/^\d{4}$/.test(h)) {
+    if (h !== S.code) enter(h);
+  } else if (S.code) {
+    leave(true);
+  }
+});
+
+// ── Home actions ────────────────────────────────────────────────────────────
+const mkCode = () => String(Math.floor(Math.random() * 9000) + 1000);
+
 $('new').onclick = () => enter(mkCode());
 $('jb').onclick = () => {
   $('jb').classList.add('hide');
@@ -1532,80 +1866,255 @@ $('jb').onclick = () => {
 };
 $('go').onclick = () => {
   const v = $('jc').value.trim();
-  if (v.length === 4) enter(v);
+  if (/^\d{4}$/.test(v)) enter(v);
+  else { homeSay('Enter the 4-digit code'); $('jc').focus(); }
+};
+$('jc').oninput = () => {
+  const el = $('jc');
+  const v = el.value.replace(/\D/g, '').slice(0, 4);
+  if (v !== el.value) el.value = v;
+  homeSay('');
+  if (v.length === 4) enter(v);   // TV remotes: typing 4 digits joins instantly
 };
 $('jc').onkeydown = e => {
-  if (e.key === 'Enter') $('go').click();
+  if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); $('go').click(); }
 };
-$('lv').onclick = leave;
+$('lv').onclick = () => leave(false);
 
-$('inv').onclick = async () => {
-  const u = location.href.split('#')[0] + '#' + activeCode;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'Drop — Session ' + activeCode, text: 'Session ' + activeCode, url: u });
-    } catch {}
-  } else {
-    copy(u);
-  }
-};
-
-async function copy(s) {
-  try {
-    await navigator.clipboard.writeText(s);
-  } catch {
-    const a = document.createElement('textarea');
-    a.value = s;
-    document.body.appendChild(a);
-    a.select();
-    try { document.execCommand('copy'); } catch {}
-    a.remove();
-  }
-  say('Copied to clipboard');
-  setTimeout(() => say(''), 1800);
+// ── Invite ──────────────────────────────────────────────────────────────────
+let qrLib = null;
+function loadQR() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  if (qrLib) return qrLib;
+  qrLib = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    s.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('qr')));
+    s.onerror = () => { qrLib = null; reject(new Error('qr')); };
+    document.head.appendChild(s);
+  });
+  return qrLib;
+}
+function renderQR(el, text) {
+  el.textContent = '';
+  loadQR().then(qrcode => {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+  }).catch(() => { el.textContent = ''; });
 }
 
-// Attach menu toggle
+let invReturnFocus = null;
+function openInvite() {
+  const u = joinUrl(S.code);
+  $('inv-code').textContent = S.code;
+  $('inv-link').textContent = u;
+  renderQR($('inv-qr'), u);
+  invReturnFocus = document.activeElement;
+  $('inv-modal').classList.remove('hide');
+  $('inv-done').focus();
+}
+function closeInvite() {
+  if ($('inv-modal').classList.contains('hide')) return;
+  $('inv-modal').classList.add('hide');
+  if (invReturnFocus && invReturnFocus.focus) invReturnFocus.focus();
+  invReturnFocus = null;
+}
+$('inv').onclick = async () => {
+  const u = joinUrl(S.code);
+  if (navigator.share && !IS_TV && isTouchDevice()) {
+    try { await navigator.share({ title: 'Drop — Session ' + S.code, text: 'Join my Drop session ' + S.code, url: u }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  openInvite();
+};
+$('inv-close').onclick = closeInvite;
+$('inv-done').onclick = closeInvite;
+$('inv-copy').onclick = () => copy(joinUrl(S.code));
+$('inv-modal').addEventListener('click', e => { if (e.target === $('inv-modal')) closeInvite(); });
+
+// ── Clipboard ───────────────────────────────────────────────────────────────
+async function copy(s) {
+  let ok = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(s);
+      ok = true;
+    }
+  } catch (e) {}
+  if (!ok) {
+    const a = document.createElement('textarea');
+    a.value = s;
+    a.setAttribute('readonly', '');
+    a.style.position = 'fixed';
+    a.style.opacity = '0';
+    document.body.appendChild(a);
+    a.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    a.remove();
+  }
+  say(ok ? 'Copied to clipboard' : 'Could not copy on this device', 1800);
+}
+
+// ── Attach menu ─────────────────────────────────────────────────────────────
 $('pl').onclick = e => {
   e.stopPropagation();
   $('mn').classList.toggle('hide');
 };
-document.addEventListener('click', () => $('mn').classList.add('hide'));
+document.addEventListener('click', e => {
+  if (!$('mn').contains(e.target)) $('mn').classList.add('hide');
+});
+// Make the menu rows work with Enter/OK as well as clicks
+Array.prototype.forEach.call($('mn').querySelectorAll('label[data-for]'), lab => {
+  lab.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ' || e.keyCode === 13) { e.preventDefault(); $(lab.getAttribute('data-for')).click(); }
+  });
+});
 
-// Textarea auto-resize and Enter key behavior
+// ── Composer ────────────────────────────────────────────────────────────────
 const t = $('t');
 t.oninput = () => {
   t.style.height = 'auto';
-  t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+  t.style.height = Math.min(t.scrollHeight, IS_TV ? 200 : 140) + 'px';
 };
 t.onkeydown = e => {
-  if (e.key === 'Enter' && !e.shiftKey && matchMedia('(hover:hover)').matches) {
+  if (e.isComposing || e.keyCode === 229) return;
+  // Enter sends on desktop & TV; on phones Enter makes a new line (Send button sends)
+  if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey && !isTouchDevice()) {
     e.preventDefault();
-    $('send').click();
+    send();
   }
 };
+$('send').onclick = send;
 
-// Client-side image compression
-function compress(file, max = 1400, q = 0.75) {
+async function send() {
+  const val = t.value.trim();
+  if (!val || S.busy || !S.sb || !S.code) return;
+  S.busy = true;
+  $('send').disabled = true;
+  say('Sending…');
+  try {
+    const res = await withTimeout(
+      S.sb.from('drop_items').insert({ session_code: S.code, kind: 'text', text: val }).select(),
+      15000, 'Send'
+    );
+    if (res.error) throw res.error;
+    t.value = '';
+    t.style.height = 'auto';
+    say('');
+    if (res.data && res.data[0]) addItem(res.data[0]);
+  } catch (err) {
+    console.error('Send error:', err);
+    say('Send failed: ' + (err.message || 'check your connection'));
+  } finally {
+    S.busy = false;
+    $('send').disabled = false;
+  }
+}
+
+// ── Uploads ─────────────────────────────────────────────────────────────────
+function compress(file, max, q) {
+  max = max || 1400;
+  q = q || 0.75;
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas blob failed')), 'image/jpeg', q);
+      try {
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; // transparent PNG → white, not black, in JPEG
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Canvas blob failed'))), 'image/jpeg', q);
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
     };
-    img.onerror = reject;
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image decode failed')); };
     img.src = url;
   });
 }
 
-// Download helper
+async function processUpload(file, isImg) {
+  if (!file || S.busy || !S.sb || !S.code) return;
+  S.busy = true;
+  $('mn').classList.add('hide');
+  const code = S.code;
+
+  try {
+    let blob = file;
+    let name = file.name || 'file';
+    let type = file.type || 'application/octet-stream';
+
+    // GIFs keep their animation; anything the browser can't decode (e.g. HEIC) uploads as-is
+    if (isImg && !/gif|svg/i.test(type)) {
+      say('Compressing image…');
+      try {
+        const c = await compress(file);
+        if (c.size < file.size) {
+          blob = c;
+          type = 'image/jpeg';
+          name = 'photo-' + Date.now().toString(36) + '.jpg';
+        }
+      } catch (e) { /* upload original */ }
+    }
+
+    if (blob.size > 50 * 1024 * 1024) throw new Error('File exceeds 50 MB limit');
+
+    const cleanName = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120);
+    const storagePath = 'sessions/' + code + '/' + Date.now() + '_' + cleanName;
+    say('Uploading ' + fmtSize(blob.size) + '…');
+
+    const up = await withTimeout(
+      S.sb.storage.from('drop_files').upload(storagePath, blob, { contentType: type, upsert: false }),
+      180000, 'Upload'
+    );
+    if (up.error) {
+      const m = up.error.message || '';
+      if (/not found|bucket/i.test(m)) throw new Error('Storage bucket "drop_files" not found');
+      throw up.error;
+    }
+
+    const publicUrl = S.sb.storage.from('drop_files').getPublicUrl(storagePath).data.publicUrl;
+    const res = await withTimeout(
+      S.sb.from('drop_items').insert({
+        session_code: code,
+        kind: isImg ? 'image' : 'file',
+        name: name,
+        url: publicUrl,
+        storage_path: storagePath,
+        size: blob.size
+      }).select(),
+      15000, 'Save'
+    );
+    if (res.error) throw res.error;
+
+    say('Uploaded!', 1500);
+    if (code === S.code && res.data && res.data[0]) addItem(res.data[0]);
+  } catch (err) {
+    console.error('Upload error:', err);
+    say('Upload failed: ' + (err.message || 'check your connection'));
+  } finally {
+    S.busy = false;
+  }
+}
+
+$('ph').onchange = e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) processUpload(f, true);
+  e.target.value = '';
+};
+$('fl').onchange = e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) processUpload(f, /^image\//.test(f.type));
+  e.target.value = '';
+};
+
+// ── Download / delete ───────────────────────────────────────────────────────
 async function download(item) {
   say('Downloading…');
   try {
@@ -1620,144 +2129,23 @@ async function download(item) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 4000);
-    say('Saved');
-  } catch {
+    say('Saved', 2500);
+  } catch (e) {
     window.open(item.url, '_blank');
-    say('Opened in new tab. Save from browser');
+    say('Opened in new tab. Save from browser', 2500);
   }
-  setTimeout(() => say(''), 2500);
 }
 
-// Send Text Message
-$('send').onclick = async () => {
-  const val = t.value.trim();
-  if (!val || busy || !sbClient || !activeCode) return;
-  busy = true;
-  say('Sending…');
-
-  try {
-    const { data, error } = await sbClient.from('drop_items').insert({
-      session_code: activeCode,
-      kind: 'text',
-      text: val
-    }).select();
-
-    if (error) throw error;
-    t.value = '';
-    t.style.height = 'auto';
-    say('');
-    if (data && data[0] && !currentItems.some(i => i.id === data[0].id)) {
-      currentItems.push(data[0]);
-      draw(currentItems);
-    }
-  } catch (err) {
-    console.error('Send error:', err);
-    say('Send failed: ' + (err.message || 'Check your connection'));
-  }
-  busy = false;
-};
-
-// Upload Handler (Photos & Files/PDFs)
-async function processUpload(file, isImg) {
-  if (!file || busy || !sbClient || !activeCode) return;
-  busy = true;
-  $('mn').classList.add('hide');
-
-  try {
-    let uploadBlob = file;
-    let finalName = file.name;
-
-    if (isImg) {
-      say('Compressing image…');
-      uploadBlob = await compress(file);
-      finalName = 'photo-' + Date.now().toString(36) + '.jpg';
-    }
-
-    if (uploadBlob.size > 50 * 1024 * 1024) {
-      throw new Error('File exceeds 50 MB limit');
-    }
-
-    const cleanName = finalName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const storagePath = `sessions/${activeCode}/${Date.now()}_${cleanName}`;
-
-    say(`Uploading ${Math.round(uploadBlob.size / 1024)} KB…`);
-
-    const { error: uploadError } = await sbClient.storage
-      .from('drop_files')
-      .upload(storagePath, uploadBlob, {
-        contentType: uploadBlob.type || (isImg ? 'image/jpeg' : 'application/octet-stream'),
-        upsert: false
-      });
-
-    if (uploadError) {
-      if (uploadError.message && (uploadError.message.includes('not found') || uploadError.message.includes('Bucket'))) {
-        throw new Error('Supabase Storage bucket "drop_files" not found');
-      }
-      throw uploadError;
-    }
-
-    const { data: { publicUrl } } = sbClient.storage
-      .from('drop_files')
-      .getPublicUrl(storagePath);
-
-    const { data: itemData, error: dbError } = await sbClient
-      .from('drop_items')
-      .insert({
-        session_code: activeCode,
-        kind: isImg ? 'image' : 'file',
-        name: finalName,
-        url: publicUrl,
-        storage_path: storagePath,
-        size: uploadBlob.size
-      })
-      .select();
-
-    if (dbError) throw dbError;
-
-    say('Uploaded!');
-    setTimeout(() => say(''), 1500);
-
-    if (itemData && itemData[0] && !currentItems.some(i => i.id === itemData[0].id)) {
-      currentItems.push(itemData[0]);
-      draw(currentItems);
-    }
-  } catch (err) {
-    console.error('Upload error:', err);
-    say('Upload fail: ' + (err.message || 'Check storage bucket permissions'));
-  }
-  busy = false;
-}
-
-$('ph').onchange = e => {
-  if (e.target.files[0]) processUpload(e.target.files[0], true);
-  e.target.value = '';
-};
-
-$('fl').onchange = e => {
-  if (e.target.files[0]) {
-    const f = e.target.files[0];
-    const isImage = f.type.startsWith('image/');
-    processUpload(f, isImage);
-  }
-  e.target.value = '';
-};
-
-// Delete Item
 async function deleteItem(item) {
   if (!confirm('Permanently delete this item?')) return;
   say('Deleting…');
-
   try {
-    // If it has a storage path, delete from storage bucket
     if (item.storage_path) {
-      await sbClient.storage.from('drop_files').remove([item.storage_path]);
+      try { await S.sb.storage.from('drop_files').remove([item.storage_path]); } catch (e) {}
     }
-
-    const { error } = await sbClient.from('drop_items').delete().eq('id', item.id);
-    if (error) throw error;
-
-    currentItems = currentItems.filter(i => i.id !== item.id);
-    draw(currentItems);
+    const res = await S.sb.from('drop_items').delete().eq('id', item.id);
+    if (res.error) throw res.error;
+    setItems(S.items.filter(i => i.id !== item.id));
     say('');
   } catch (err) {
     console.error('Delete error:', err);
@@ -1765,32 +2153,76 @@ async function deleteItem(item) {
   }
 }
 
-// Render Items Feed
-function draw(items) {
+// ── Lightbox ────────────────────────────────────────────────────────────────
+let lbPushed = false;
+let lbReturnFocus = null;
+function openLightbox(url, alt) {
+  $('lb-img').src = url;
+  $('lb-img').alt = alt || 'Photo';
+  lbReturnFocus = document.activeElement;
+  $('lb').classList.remove('hide');
+  // Push a history entry so the remote/phone Back button closes the photo
+  // instead of leaving the session
+  try { history.pushState({ lb: 1 }, '', location.href); lbPushed = true; } catch (e) { lbPushed = false; }
+  $('lb-close').focus();
+}
+function closeLightbox(silent) {
+  if ($('lb').classList.contains('hide')) return false;
+  $('lb').classList.add('hide');
+  $('lb-img').removeAttribute('src');
+  if (lbPushed && !silent) { lbPushed = false; history.back(); }
+  lbPushed = false;
+  if (lbReturnFocus && lbReturnFocus.focus && !silent) lbReturnFocus.focus();
+  lbReturnFocus = null;
+  return true;
+}
+window.addEventListener('popstate', () => {
+  if (!$('lb').classList.contains('hide')) { lbPushed = false; closeLightbox(); }
+});
+$('lb-close').onclick = () => closeLightbox();
+$('lb').addEventListener('click', e => { if (e.target === $('lb')) closeLightbox(); });
+
+// ── Feed rendering ──────────────────────────────────────────────────────────
+const EMPTY_SVG = '<svg viewBox="0 0 96 96" width="80" height="80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><g class="fl"><path d="M48 14v34"/><path d="M35 36l13 13 13-13"/></g><path d="M16 56h20l4 8h16l4-8h20"/><path d="M16 56l7-24a6 6 0 0 1 5.7-4H33M80 56l-7-24a6 6 0 0 0-5.7-4H63"/><path d="M16 56v18a6 6 0 0 0 6 6h52a6 6 0 0 0 6-6V56"/></svg>';
+
+function draw() {
   const F = $('feed');
-  const nearBottom = first || (F.scrollHeight - F.scrollTop - F.clientHeight < 140);
+  const items = S.items;
+  const nearBottom = S.first || (F.scrollHeight - F.scrollTop - F.clientHeight < 140);
+
+  // Remember what has focus so a live update doesn't throw the TV remote focus away
+  const ae = document.activeElement;
+  const focusKey = ae && F.contains(ae) ? ae.getAttribute('data-k') : null;
+
   F.textContent = '';
 
-  if (!items || !items.length) {
-    F.innerHTML = `
-      <div class="none" aria-label="Empty">
-        <svg viewBox="0 0 96 96" width="80" height="80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <g class="fl">
-            <path d="M48 14v34"/>
-            <path d="M35 36l13 13 13-13"/>
-          </g>
-          <path d="M16 56h20l4 8h16l4-8h20"/>
-          <path d="M16 56l7-24a6 6 0 0 1 5.7-4H33M80 56l-7-24a6 6 0 0 0-5.7-4H63"/>
-          <path d="M16 56v18a6 6 0 0 0 6 6h52a6 6 0 0 0 6-6V56"/>
-        </svg>
-        <p style="margin:0">
-          <b>Session is empty</b>
-          <span>Type a message below, or tap + to<br>share photos and PDFs</span>
-        </p>
-      </div>`;
+  if (!items.length) {
+    if (IS_TV) {
+      const host = location.host || 'this page';
+      F.innerHTML =
+        '<div class="none" aria-label="Empty">' +
+          '<p style="margin:0"><b>Waiting for something to arrive…</b></p>' +
+          '<div class="tv-join">' +
+            '<div class="qr-box" id="tv-qr"></div>' +
+            '<div class="steps">1. On your phone open <b>' + esc(host) + '</b><br>' +
+            '2. Tap <b>Join with code</b> and enter <b class="mono">' + esc(S.code) + '</b><br>' +
+            '&nbsp;&nbsp;&nbsp;&nbsp;or just scan the QR code<br>' +
+            '3. Send photos, PDFs or text — they show up here</div>' +
+          '</div>' +
+        '</div>';
+      renderQR($('tv-qr'), joinUrl(S.code));
+    } else {
+      F.innerHTML =
+        '<div class="none" aria-label="Empty">' + EMPTY_SVG +
+          '<p style="margin:0"><b>Session is empty</b>' +
+          '<span>Type a message below, or tap + to<br>share photos and PDFs</span></p>' +
+        '</div>';
+    }
+    S.first = false;
     return;
   }
 
+  const frag = document.createDocumentFragment();
   items.forEach(d => {
     const el = document.createElement('div');
     el.className = 'it';
@@ -1800,420 +2232,392 @@ function draw(items) {
       const p = document.createElement('div');
       p.className = 'txt';
       p.textContent = d.text;
+      if (IS_TV) { p.tabIndex = 0; p.setAttribute('data-k', d.id + ':c'); }
       el.appendChild(p);
     } else if (d.kind === 'image') {
       const img = document.createElement('img');
       img.src = d.url;
       img.alt = d.name || 'Photo';
       img.loading = 'lazy';
-      img.onclick = () => window.open(d.url, '_blank');
+      img.tabIndex = 0;
+      img.setAttribute('data-k', d.id + ':c');
+      img.onclick = () => openLightbox(d.url, d.name);
+      img.onkeydown = e => { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); openLightbox(d.url, d.name); } };
       el.appendChild(img);
     } else {
-      // PDF or general document card
-      const isPdf = (d.name && d.name.toLowerCase().endsWith('.pdf')) || (d.url && d.url.toLowerCase().endsWith('.pdf'));
+      const isPdf = /\.pdf$/i.test(d.name || '') || /\.pdf$/i.test(d.url || '');
       const card = document.createElement('div');
       card.className = 'file-card';
-      card.innerHTML = `
-        <div class="file-icon ${isPdf ? 'pdf' : ''}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          ${isPdf ? 'PDF' : 'DOC'}
-        </div>
-        <div class="file-meta">
-          <div class="nm" title="${d.name || 'File'}">${d.name || 'Document'}</div>
-          <div class="sub">${d.size ? Math.round(d.size / 1024) + ' KB' : 'File'}</div>
-        </div>
-      `;
+      card.innerHTML =
+        '<div class="file-icon ' + (isPdf ? 'pdf' : '') + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' +
+          (isPdf ? 'PDF' : 'DOC') +
+        '</div>' +
+        '<div class="file-meta">' +
+          '<div class="nm" title="' + esc(d.name || 'File') + '">' + esc(d.name || 'Document') + '</div>' +
+          '<div class="sub">' + esc(fmtSize(d.size)) + '</div>' +
+        '</div>';
+      if (IS_TV) {
+        card.tabIndex = 0;
+        card.setAttribute('data-k', d.id + ':c');
+        card.onkeydown = e => { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); window.open(d.url, '_blank'); } };
+      }
       el.appendChild(card);
     }
 
     // Actions row
     const acts = document.createElement('div');
     acts.className = 'acts';
-
-    const addBtn = (label, fn, isDel = false) => {
+    const addBtn = (label, key, fn, isDel) => {
       const b = document.createElement('button');
       b.className = 'txtb' + (isDel ? ' del' : '');
       b.textContent = label;
+      b.setAttribute('data-k', d.id + ':' + key);
       b.onclick = fn;
       acts.appendChild(b);
     };
+    const canShare = !!navigator.share && !IS_TV;
 
     if (d.kind === 'text') {
-      addBtn('Copy', () => copy(d.text));
-      addBtn('Share', () => {
-        if (navigator.share) navigator.share({ text: d.text }).catch(() => {});
-        else copy(d.text);
-      });
+      if (!IS_TV) addBtn('Copy', 'copy', () => copy(d.text));
+      if (canShare) addBtn('Share', 'share', () => navigator.share({ text: d.text }).catch(() => {}));
     } else {
-      addBtn('Download', () => download(d));
+      if (d.kind === 'image') addBtn('View', 'view', () => openLightbox(d.url, d.name));
+      if (!IS_TV) addBtn('Download', 'dl', () => download(d));
       const op = document.createElement('a');
       op.className = 'txtb';
       op.textContent = 'Open';
       op.href = d.url;
       op.target = '_blank';
       op.rel = 'noopener noreferrer';
+      op.setAttribute('data-k', d.id + ':open');
       acts.appendChild(op);
-
-      addBtn('Copy link', () => copy(d.url));
-      addBtn('Share', () => {
-        if (navigator.share) navigator.share({ title: d.name, url: d.url }).catch(() => {});
-        else copy(d.url);
-      });
+      if (!IS_TV) addBtn('Copy link', 'link', () => copy(d.url));
+      if (canShare) addBtn('Share', 'share', () => navigator.share({ title: d.name, url: d.url }).catch(() => {}));
     }
 
     const spacer = document.createElement('span');
     spacer.className = 'sp';
     acts.appendChild(spacer);
-
-    addBtn('Delete', () => deleteItem(d), true);
+    addBtn('Delete', 'del', () => deleteItem(d), true);
 
     el.appendChild(acts);
-    F.appendChild(el);
+    frag.appendChild(el);
   });
+  F.appendChild(frag);
 
-  if (nearBottom) {
-    F.scrollTop = F.scrollHeight;
+  if (focusKey) {
+    const again = F.querySelector('[data-k="' + focusKey + '"]');
+    if (again) again.focus();
   }
-  first = false;
+  if (nearBottom) F.scrollTop = F.scrollHeight;
+  S.first = false;
 }
 
-// Window Drag and Drop Support
+// Window drag & drop
 let dragCounter = 0;
 const dz = $('dropzone');
-
 window.addEventListener('dragenter', e => {
   e.preventDefault();
   dragCounter++;
-  if (activeCode) dz.classList.add('active');
+  if (S.code && appVisible()) dz.classList.add('active');
 });
-
 window.addEventListener('dragleave', e => {
   e.preventDefault();
   dragCounter--;
-  if (dragCounter <= 0) {
-    dragCounter = 0;
-    dz.classList.remove('active');
-  }
+  if (dragCounter <= 0) { dragCounter = 0; dz.classList.remove('active'); }
 });
-
-window.addEventListener('dragover', e => {
-  e.preventDefault();
-});
-
+window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', async e => {
   e.preventDefault();
   dragCounter = 0;
   dz.classList.remove('active');
-
-  if (!activeCode) return;
-  const files = e.dataTransfer.files;
+  if (!S.code || !appVisible()) return;
+  const files = e.dataTransfer && e.dataTransfer.files;
   if (!files || !files.length) return;
-
   for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    const isImage = f.type.startsWith('image/');
-    await processUpload(f, isImage);
+    await processUpload(files[i], /^image\//.test(files[i].type));
   }
 });
 
-// Settings Modal Controls
-function openConfigModal() {
-  const { url, anonKey } = getSupabaseConfig();
-  $('cfg-url').value = url;
-  $('cfg-key').value = anonKey;
-  $('cfg-modal').classList.remove('hide');
-}
-
-function closeConfigModal() {
-  $('cfg-modal').classList.add('hide');
-}
-
-$('close-cfg-btn').onclick = closeConfigModal;
-
-$('save-cfg-btn').onclick = () => {
-  const url = $('cfg-url').value.trim();
-  const key = $('cfg-key').value.trim();
-
-  if (!url || !key) {
-    alert('Both URL and Key are required');
-    return;
-  }
-
-  try {
-    localStorage.setItem('drop_supabase_url', url);
-    localStorage.setItem('drop_supabase_key', key);
-  } catch (e) {}
-  closeConfigModal();
-  location.reload();
-};
-
-$('test-cfg-btn').onclick = async () => {
-  const testUrl = $('cfg-url').value.trim();
-  const testKey = $('cfg-key').value.trim();
-
-  if (!testUrl || !testKey) {
-    alert('Please enter both Supabase URL and Key');
-    return;
-  }
-
-  try {
-    $('test-cfg-btn').textContent = 'Testing…';
-    const testClient = window.supabase.createClient(testUrl, testKey);
-    const { error } = await testClient.from('drop_items').select('id').limit(1);
-
-    if (error && error.code !== 'PGRST116') {
-      alert('Connection failed: ' + error.message + '\n\nTip: Make sure you ran schema.sql in Supabase SQL editor!');
-    } else {
-      alert('Connected successfully to Supabase! 🎉');
+// Paste an image straight into the composer
+t.addEventListener('paste', e => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].kind === 'file') {
+      const f = items[i].getAsFile();
+      if (f) { e.preventDefault(); processUpload(f, /^image\//.test(f.type)); return; }
     }
-  } catch (err) {
-    alert('Test failed: ' + (err.message || 'Check URL'));
-  } finally {
-    $('test-cfg-btn').textContent = 'Test Connection';
   }
-};
+});
 
-$('copy-sql-btn').onclick = async () => {
-  const sqlSchema = `-- Run this in your Supabase SQL Editor:
-create table if not exists public.drop_items (
-  id uuid primary key default gen_random_uuid(),
-  session_code text not null,
-  kind text not null check (kind in ('text', 'image', 'file')),
-  text text,
-  name text,
-  url text,
-  storage_path text,
-  size bigint default 0,
-  created_at timestamptz default now()
-);
+// ── TV remote / D-pad navigation ────────────────────────────────────────────
+// Arrow keys move focus to the nearest control in that direction. Works on
+// TVs whose browser has no built-in spatial navigation, and on desktop keyboards.
+const DIRS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down',
+  ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down',
+  Left: 'left', Up: 'up', Right: 'right', Down: 'down' };
+const BACK_CODES = { 461: 1, 10009: 1, 166: 1 }; // webOS, Tizen, generic BrowserBack
 
-create index if not exists idx_drop_items_session on public.drop_items(session_code, created_at asc);
-alter table public.drop_items enable row level security;
+function layerRoot() {
+  if (!$('lb').classList.contains('hide')) return $('lb');
+  if (!$('inv-modal').classList.contains('hide')) return $('inv-modal');
+  if (appVisible()) return $('app');
+  if (!$('home').classList.contains('hide')) return $('home');
+  return document.body;
+}
 
-create policy "Public select" on public.drop_items for select using (true);
-create policy "Public insert" on public.drop_items for insert with check (true);
-create policy "Public delete" on public.drop_items for delete using (true);
-
-alter table public.drop_items replica identity full;
-alter publication supabase_realtime add table public.drop_items;
-
-insert into storage.buckets (id, name, public) values ('drop_files', 'drop_files', true)
-on conflict (id) do update set public = true;
-
-create policy "Public view files" on storage.objects for select using (bucket_id = 'drop_files');
-create policy "Public upload files" on storage.objects for insert with check (bucket_id = 'drop_files');
-create policy "Public delete files" on storage.objects for delete using (bucket_id = 'drop_files');`;
-
-  await copy(sqlSchema);
-  $('copy-sql-btn').textContent = 'Copied!';
-  setTimeout(() => $('copy-sql-btn').textContent = 'Copy SQL', 2000);
-};
-
-// Bootstrap App
-(async () => {
-  // Wait for Supabase SDK to be available (slow on TV browsers / CDN delay)
-  let attempts = 0;
-  while (!(window.supabase && window.supabase.createClient) && attempts < 20) {
-    await new Promise(r => setTimeout(r, 200));
-    attempts++;
+function focusables() {
+  const rootEl = layerRoot();
+  const feed = $('feed');
+  const vh = window.innerHeight, vw = window.innerWidth;
+  const list = rootEl.querySelectorAll('button, a[href], input, textarea, [tabindex]');
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const el = list[i];
+    if (el.disabled || el.tabIndex < 0 || el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    const inFeed = feed.contains(el);
+    if (!inFeed && (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw)) continue;
+    out.push(el);
   }
+  return out;
+}
 
-  initSupabaseClient();
-  const hash = location.hash.replace('#', '');
-  if (/^\d{4}$/.test(hash)) {
-    enter(hash);
+function gap1d(a1, a2, b1, b2) {
+  if (b2 < a1) return a1 - b2;
+  if (b1 > a2) return b1 - a2;
+  return 0;
+}
+
+function moveFocus(dir) {
+  const list = focusables();
+  if (!list.length) return false;
+  const cur = document.activeElement;
+  if (!cur || cur === document.body || list.indexOf(cur) < 0) {
+    // Nothing focused yet: start somewhere sensible
+    let start = list[0];
+    if (appVisible() && layerRoot() === $('app')) {
+      const inFeed = list.filter(el => $('feed').contains(el) && el.tagName !== 'BUTTON' && el.tagName !== 'A');
+      start = inFeed.length ? inFeed[inFeed.length - 1] : $('inv');
+    }
+    focusEl(start);
+    return true;
   }
-})();
+  const a = cur.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestScore = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const el = list[i];
+    if (el === cur || el.contains(cur) || cur.contains(el)) continue;
+    const b = el.getBoundingClientRect();
+    const bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    let main, cross;
+    if (dir === 'down') {
+      if (by <= ay + 2 || b.bottom <= a.bottom) continue;
+      main = Math.max(0, b.top - a.bottom); cross = gap1d(a.left, a.right, b.left, b.right);
+    } else if (dir === 'up') {
+      if (by >= ay - 2 || b.top >= a.top) continue;
+      main = Math.max(0, a.top - b.bottom); cross = gap1d(a.left, a.right, b.left, b.right);
+    } else if (dir === 'right') {
+      if (bx <= ax + 2 || b.right <= a.right) continue;
+      main = Math.max(0, b.left - a.right); cross = gap1d(a.top, a.bottom, b.top, b.bottom);
+      if (cross > 0) cross += 2000; // stay on the same row for left/right
+    } else {
+      if (bx >= ax - 2 || b.left >= a.left) continue;
+      main = Math.max(0, a.left - b.right); cross = gap1d(a.top, a.bottom, b.top, b.bottom);
+      if (cross > 0) cross += 2000;
+    }
+    const tie = (dir === 'up' || dir === 'down') ? Math.abs(bx - ax) * 0.02 : Math.abs(by - ay) * 0.02;
+    const score = main + cross * 3 + tie;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { focusEl(best); return true; }
+  // At the top/bottom of the feed with nothing further: scroll it instead
+  const F = $('feed');
+  if (F.contains(cur) && (dir === 'up' || dir === 'down')) {
+    F.scrollTop += dir === 'up' ? -200 : 200;
+    return true;
+  }
+  return false;
+}
 
-// ── Home background: drifting orbs ──────────────────────────────────────────
-(function () {
-  const canvas = document.getElementById('home-bg');
-  if (!canvas) return;
+function focusEl(el) {
+  try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* old browsers */ }
+}
+
+function textFieldWantsKey(el, dir) {
+  if (!el || (el.tagName !== 'TEXTAREA' && el.tagName !== 'INPUT')) return false;
+  let v = '', s = 0, e2 = 0;
+  try { v = el.value || ''; s = el.selectionStart; e2 = el.selectionEnd; } catch (err) { return false; }
+  if (s == null) return false;
+  if (dir === 'left') return !(s === 0 && e2 === 0);
+  if (dir === 'right') return e2 < v.length;
+  if (el.tagName === 'TEXTAREA') {
+    if (dir === 'up') return v.slice(0, s).indexOf('\n') !== -1;
+    if (dir === 'down') return v.slice(e2).indexOf('\n') !== -1;
+  }
+  return false;
+}
+
+function handleBack(isRemoteBack) {
+  if (closeLightbox()) return true;
+  if (!$('inv-modal').classList.contains('hide')) { closeInvite(); return true; }
+  if (!$('mn').classList.contains('hide')) { $('mn').classList.add('hide'); $('pl').focus(); return true; }
+  if (isRemoteBack && S.code) { leave(false); return true; }
+  if (isRemoteBack && !$('jr').classList.contains('hide')) {
+    $('jr').classList.add('hide'); $('jb').classList.remove('hide'); $('jb').focus(); return true;
+  }
+  return false;
+}
+
+document.addEventListener('keydown', e => {
+  const kc = e.keyCode;
+  const remoteBack = !!BACK_CODES[kc] || e.key === 'GoBack' || e.key === 'BrowserBack';
+  if (remoteBack || e.key === 'Escape' || e.key === 'Esc' || kc === 27) {
+    if (handleBack(remoteBack)) { e.preventDefault(); e.stopPropagation(); }
+    return;
+  }
+  const dir = DIRS[e.key] || DIRS[kc];
+  if (!dir || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (textFieldWantsKey(e.target, dir)) return;
+  // On desktop, leave arrow keys alone unless the user is already keyboard-navigating
+  if (!IS_TV && !root.classList.contains('kbd')) return;
+  if (moveFocus(dir)) e.preventDefault();
+}, true);
+
+// Keep Tab focus inside open dialogs
+document.addEventListener('focusin', e => {
+  const layer = layerRoot();
+  if ((layer === $('lb') || layer === $('inv-modal')) && !layer.contains(e.target)) {
+    const f = layer.querySelector('button');
+    if (f) f.focus();
+  }
+});
+
+// ── Home background: drifting orbs (off on TV / reduced motion / hidden) ───
+const orbs = (function () {
+  const canvas = $('home-bg');
+  let reduce = false;
+  try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  if (!canvas || IS_TV || reduce || !canvas.getContext) return { start() {}, stop() {} };
   const ctx = canvas.getContext('2d');
-
-  const ORBS = 7;
-  let orbs = [];
-  let W, H, raf;
+  const N = 7;
+  let list = [], W = 0, H = 0, raf = 0, running = false;
+  const rnd = (a, b) => a + Math.random() * (b - a);
 
   function isDark() {
-    const theme = document.documentElement.getAttribute('data-theme');
-    if (theme === 'dark') return true;
-    if (theme === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const th = root.getAttribute('data-theme');
+    if (th === 'dark') return true;
+    if (th === 'light') return false;
+    try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
   }
-
   function resize() {
     W = canvas.width = window.innerWidth;
     H = canvas.height = window.innerHeight;
+    list = [];
+    for (let i = 0; i < N; i++) {
+      const ang = (i / N) * Math.PI * 2 + Math.random() * 0.5;
+      const rad = rnd(Math.min(W, H) * 0.15, Math.min(W, H) * 0.42);
+      list.push({
+        x: W / 2 + Math.cos(ang) * rad * 0.6, y: H / 2 + Math.sin(ang) * rad * 0.45,
+        r: rnd(120, 260), vx: rnd(-0.12, 0.12), vy: rnd(-0.08, 0.08),
+        phase: Math.random() * Math.PI * 2, speed: rnd(0.0003, 0.0007)
+      });
+    }
   }
-
-  function randBetween(a, b) { return a + Math.random() * (b - a); }
-
-  function makeOrb(i) {
-    const angle = (i / ORBS) * Math.PI * 2 + Math.random() * 0.5;
-    const radius = randBetween(Math.min(W, H) * 0.15, Math.min(W, H) * 0.42);
-    return {
-      x: W / 2 + Math.cos(angle) * radius * 0.6,
-      y: H / 2 + Math.sin(angle) * radius * 0.45,
-      r: randBetween(120, 260),
-      vx: randBetween(-0.12, 0.12),
-      vy: randBetween(-0.08, 0.08),
-      phase: Math.random() * Math.PI * 2,
-      speed: randBetween(0.0003, 0.0007),
-    };
-  }
-
-  function initOrbs() {
-    orbs = Array.from({ length: ORBS }, (_, i) => makeOrb(i));
-  }
-
-  function draw(ts) {
+  function frame() {
+    if (!running) return;
     ctx.clearRect(0, 0, W, H);
     const dark = isDark();
-
-    orbs.forEach(o => {
+    list.forEach(o => {
       o.phase += o.speed * 16;
       o.x += o.vx + Math.sin(o.phase) * 0.18;
       o.y += o.vy + Math.cos(o.phase * 0.7) * 0.12;
-      // Soft boundary bounce
       if (o.x < -o.r) o.x = W + o.r;
       if (o.x > W + o.r) o.x = -o.r;
       if (o.y < -o.r) o.y = H + o.r;
       if (o.y > H + o.r) o.y = -o.r;
-
-      const grad = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+      const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
       if (dark) {
-        grad.addColorStop(0, 'rgba(120,110,255,0.09)');
-        grad.addColorStop(0.4, 'rgba(80,180,200,0.05)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.addColorStop(0, 'rgba(120,110,255,0.09)');
+        g.addColorStop(0.4, 'rgba(80,180,200,0.05)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
       } else {
-        grad.addColorStop(0, 'rgba(100,90,255,0.07)');
-        grad.addColorStop(0.4, 'rgba(60,180,220,0.04)');
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.addColorStop(0, 'rgba(100,90,255,0.07)');
+        g.addColorStop(0.4, 'rgba(60,180,220,0.04)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
       }
       ctx.beginPath();
       ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = g;
       ctx.fill();
     });
-
-    // Always animate
-    raf = requestAnimationFrame(draw);
+    raf = requestAnimationFrame(frame);
   }
-
   resize();
-  initOrbs();
-  requestAnimationFrame(draw);
-
-  window.addEventListener('resize', () => { resize(); initOrbs(); });
-})();
-
-// ── PWA: Service Worker Registration ────────────────────────────────────────
-(function () {
-  if (!('serviceWorker' in navigator)) return;
-
-  let swRegistration = null;
-
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    swRegistration = reg;
-
-    // If there's already a waiting SW (user revisited after update)
-    if (reg.waiting) showUpdateToast(reg.waiting);
-
-    // Listen for a new SW installing
-    reg.addEventListener('updatefound', () => {
-      const newSW = reg.installing;
-      newSW.addEventListener('statechange', () => {
-        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-          showUpdateToast(newSW);
-        }
-      });
-    });
-  }).catch(err => console.warn('SW registration failed:', err));
-
-  // Reload once the new SW takes over
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.location.reload();
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(raf); }
+    else if (running) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
   });
-
-  function showUpdateToast(sw) {
-    const toast = document.getElementById('sw-update-toast');
-    if (!toast) return;
-    toast.classList.add('visible');
-    document.getElementById('sw-reload-btn').onclick = () => {
-      sw.postMessage({ type: 'SKIP_WAITING' });
-    };
-  }
+  return {
+    start() { if (running) return; running = true; canvas.style.display = ''; raf = requestAnimationFrame(frame); },
+    stop() { running = false; cancelAnimationFrame(raf); canvas.style.display = 'none'; }
+  };
 })();
 
-// ── PWA: Install Prompt ──────────────────────────────────────────────────────
+// ── PWA: service worker ─────────────────────────────────────────────────────
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed:', err));
+  });
+}
+
+// ── PWA: install prompt ─────────────────────────────────────────────────────
 (function () {
-  let deferredPrompt = null;
-  const banner = document.getElementById('install-banner');
-  const installBtn = document.getElementById('ib-install-btn');
-  const dismissBtn = document.getElementById('ib-dismiss-btn');
-
-  // Don't show if already dismissed in this session or if already installed
-  const dismissed = sessionStorage.getItem('drop-install-dismissed');
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true;
-
-  if (dismissed || isStandalone) return;
+  if (IS_TV) return;
+  const banner = $('install-banner');
+  let deferred = null;
+  let dismissed = false;
+  try { dismissed = !!sessionStorage.getItem('drop-install-dismissed'); } catch (e) {}
+  let standalone = false;
+  try { standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+  if (dismissed || standalone) return;
 
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
-    deferredPrompt = e;
-    // Show banner after 3 seconds (don't ambush the user immediately)
-    setTimeout(() => {
-      if (deferredPrompt) banner.classList.add('visible');
-    }, 3000);
+    deferred = e;
+    setTimeout(() => { if (deferred) banner.classList.add('visible'); }, 3000);
   });
-
-  installBtn.addEventListener('click', async () => {
-    if (!deferredPrompt) return;
+  $('ib-install-btn').addEventListener('click', async () => {
+    if (!deferred) return;
     banner.classList.remove('visible');
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    if (outcome === 'accepted') {
-      console.log('Drop installed as PWA');
-    }
+    deferred.prompt();
+    try { await deferred.userChoice; } catch (e) {}
+    deferred = null;
   });
-
-  dismissBtn.addEventListener('click', () => {
+  $('ib-dismiss-btn').addEventListener('click', () => {
     banner.classList.remove('visible');
-    deferredPrompt = null;
-    sessionStorage.setItem('drop-install-dismissed', '1');
+    deferred = null;
+    try { sessionStorage.setItem('drop-install-dismissed', '1'); } catch (e) {}
   });
+  window.addEventListener('appinstalled', () => { banner.classList.remove('visible'); deferred = null; });
+})();
 
-  // Hide banner if installed
-  window.addEventListener('appinstalled', () => {
-    banner.classList.remove('visible');
-    deferredPrompt = null;
-  });
+// ── Boot ────────────────────────────────────────────────────────────────────
+showScreen('home');
+const startHash = location.hash.replace('#', '');
+if (/^\d{4}$/.test(startHash)) {
+  enter(startHash);
+} else if (IS_TV) {
+  setTimeout(() => $('new').focus(), 50);
+}
 })();
 </script>
-
-<!-- PWA Install Banner -->
-<div id="install-banner" role="complementary" aria-label="Install Drop app">
-  <div class="ib-icon">
-    <img src="icons/icon-192.png" alt="Drop icon" width="44" height="44">
-  </div>
-  <div class="ib-text">
-    <div class="ib-title">Add Drop to Home Screen</div>
-    <div class="ib-sub">Works offline · No browser UI</div>
-  </div>
-  <div class="ib-actions">
-    <button class="ib-install" id="ib-install-btn">Install</button>
-    <button class="ib-dismiss" id="ib-dismiss-btn" aria-label="Dismiss">✕</button>
-  </div>
-</div>
-
-<!-- SW Update Toast -->
-<div id="sw-update-toast" role="status" aria-live="polite">
-  ✦ New version available
-  <button id="sw-reload-btn">Reload</button>
-</div>
 
 </body>
 </html>
