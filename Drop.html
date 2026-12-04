@@ -1159,6 +1159,15 @@ html.kbd textarea:focus { outline: none; }
 html.kbd .comp:focus-within,
 html.kbd .join input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(59,130,246,.35); }
 .it .txt[tabindex], .it .file-card[tabindex] { border-radius: 8px; }
+.it .txt a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .it .txt a { color: #60a5fa; } }
+:root[data-theme=dark] .it .txt a { color: #60a5fa; }
+.it .txt a:hover { opacity: .8; }
 
 /* ── Lightbox (full-screen image viewer, works with remote Back key) ───── */
 #lb {
@@ -2185,6 +2194,37 @@ $('lb').addEventListener('click', e => { if (e.target === $('lb')) closeLightbox
 // ── Feed rendering ──────────────────────────────────────────────────────────
 const EMPTY_SVG = '<svg viewBox="0 0 96 96" width="80" height="80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><g class="fl"><path d="M48 14v34"/><path d="M35 36l13 13 13-13"/></g><path d="M16 56h20l4 8h16l4-8h20"/><path d="M16 56l7-24a6 6 0 0 1 5.7-4H33M80 56l-7-24a6 6 0 0 0-5.7-4H63"/><path d="M16 56v18a6 6 0 0 0 6 6h52a6 6 0 0 0 6-6V56"/></svg>';
 
+// Turn URLs in a message into clickable links. Builds DOM nodes (never innerHTML)
+// and only allows http/https, so a message can't inject HTML or javascript: links.
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+function linkify(container, text, id) {
+  text = String(text == null ? '' : text);
+  let last = 0, n = 0, m;
+  URL_RE.lastIndex = 0;
+  while ((m = URL_RE.exec(text))) {
+    let raw = m[0];
+    // Drop trailing punctuation that is usually part of the sentence, not the URL
+    while (/[.,;:!?'"\]}>]$/.test(raw) ||
+           (/\)$/.test(raw) && (raw.split('(').length < raw.split(')').length))) {
+      raw = raw.slice(0, -1);
+    }
+    if (!raw) continue;
+    const start = m.index;
+    const href = /^www\./i.test(raw) ? 'https://' + raw : raw;
+    if (start > last) container.appendChild(document.createTextNode(text.slice(last, start)));
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = raw;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer nofollow';
+    a.setAttribute('data-k', id + ':l' + (n++));
+    container.appendChild(a);
+    last = start + raw.length;
+    URL_RE.lastIndex = last;
+  }
+  if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
+}
+
 function draw() {
   const F = $('feed');
   const items = S.items;
@@ -2231,7 +2271,7 @@ function draw() {
     if (d.kind === 'text') {
       const p = document.createElement('div');
       p.className = 'txt';
-      p.textContent = d.text;
+      linkify(p, d.text, d.id);
       if (IS_TV) { p.tabIndex = 0; p.setAttribute('data-k', d.id + ':c'); }
       el.appendChild(p);
     } else if (d.kind === 'image') {
