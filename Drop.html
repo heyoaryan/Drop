@@ -1181,14 +1181,6 @@ textarea {
     <h1>Drop <span class="h1-tag">instant share</span></h1>
     <p>Instantly share text, photos, and PDFs. Without WhatsApp.</p>
 
-    <div id="cfg-banner" class="config-banner hide">
-      <div class="txt">
-        <b>⚡ Connect Supabase</b>
-        <span>Add your URL & key in config.js or configure here.</span>
-      </div>
-      <button class="ghost" id="open-cfg-btn">Setup</button>
-    </div>
-
     <button class="solid" id="new">Start new session</button>
     <button class="ghost big" id="jb">Join with code</button>
     <div class="join hide" id="jr">
@@ -1385,12 +1377,9 @@ function initSupabaseClient() {
   const { url, anonKey, isConfigured } = getSupabaseConfig();
 
   if (!isConfigured) {
-    $('cfg-banner').classList.remove('hide');
     updateStatus('err', 'Config Needed');
     return false;
   }
-
-  $('cfg-banner').classList.add('hide');
 
   try {
     const createClientFn = (window.supabase && window.supabase.createClient) || (typeof createClient !== 'undefined' ? createClient : null);
@@ -1437,8 +1426,7 @@ async function enter(c) {
 
   if (!sbClient && !initSupabaseClient()) {
     $('session-starting').classList.add('hide');
-    openConfigModal();
-    say('Please enter and save your Supabase credentials');
+    say('Supabase connection failed — check config');
     return;
   }
 
@@ -1950,7 +1938,6 @@ function closeConfigModal() {
   $('cfg-modal').classList.add('hide');
 }
 
-$('open-cfg-btn').onclick = openConfigModal;
 $('close-cfg-btn').onclick = closeConfigModal;
 
 $('save-cfg-btn').onclick = () => {
