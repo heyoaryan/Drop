@@ -1346,29 +1346,11 @@ let currentItems = [];
 
 // Determine Supabase configuration
 function getSupabaseConfig() {
-  // Always prefer config.js values — localStorage is only used as a fallback
-  // when config.js is not set (e.g. open-source / self-hosted installs)
   const fileUrl = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url) || '';
   const fileKey = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.anonKey) || '';
 
-  const fileConfigured = fileUrl.trim().startsWith('http') &&
-    fileKey.trim().length > 20 &&
-    !fileUrl.includes('YOUR_SUPABASE_URL');
-
-  if (fileConfigured) {
-    return { url: fileUrl.trim(), anonKey: fileKey.trim(), isConfigured: true };
-  }
-
-  // Fall back to localStorage only when config.js has no valid values
-  let localUrl = '';
-  let localKey = '';
-  try {
-    localUrl = localStorage.getItem('drop_supabase_url') || '';
-    localKey = localStorage.getItem('drop_supabase_key') || '';
-  } catch (e) {}
-
-  const url = localUrl.trim();
-  const anonKey = localKey.trim();
+  const url = fileUrl.trim();
+  const anonKey = fileKey.trim();
   const isConfigured = url.startsWith('http') && anonKey.length > 20 && !url.includes('YOUR_SUPABASE_URL');
   return { url, anonKey, isConfigured };
 }
@@ -1424,8 +1406,16 @@ async function enter(c) {
   $('session-starting').classList.remove('hide');
   $('app').classList.add('hide');
 
+  // Wait for Supabase SDK if not yet loaded (TV / slow browsers)
+  let attempts = 0;
+  while (!(window.supabase && window.supabase.createClient) && attempts < 20) {
+    await new Promise(r => setTimeout(r, 200));
+    attempts++;
+  }
+
   if (!sbClient && !initSupabaseClient()) {
     $('session-starting').classList.add('hide');
+    $('home').classList.remove('hide');
     say('Supabase connection failed — check config');
     return;
   }
@@ -2021,6 +2011,13 @@ create policy "Public delete files" on storage.objects for delete using (bucket_
 
 // Bootstrap App
 (async () => {
+  // Wait for Supabase SDK to be available (slow on TV browsers / CDN delay)
+  let attempts = 0;
+  while (!(window.supabase && window.supabase.createClient) && attempts < 20) {
+    await new Promise(r => setTimeout(r, 200));
+    attempts++;
+  }
+
   initSupabaseClient();
   const hash = location.hash.replace('#', '');
   if (/^\d{4}$/.test(hash)) {
