@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Samsung Smart TV (Tizen) app. Build with:  ./tv/build-tv.sh  -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://drop.app/tv" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="DropShareT.Drop" package="DropShareT" required_version="2.3"/>
+    <name>Drop</name>
+    <description>Instantly share text, photos and PDFs between your phone and TV.</description>
+    <content src="index.html"/>
+    <icon src="icon.png"/>
+    <tizen:profile name="tv-samsung"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+    <tizen:content-security-policy>default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; frame-src *;</tizen:content-security-policy>
+
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>Drop</title>
+<!--
+  Samsung Tizen / LG webOS app shell.
+  Loads the live Drop site full-screen in a frame, so updates to the website
+  reach the TV app instantly — no reinstall needed.
+  The site tells us (postMessage 'drop:exit') when Back is pressed on its home
+  screen; we then close the app the way each TV platform expects.
+  tv/build-tv.sh fills in the site URL and the platform name.
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #161616; }
+  iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: #161616; }
+  #msg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none;
+    color: #efeeea; font: 34px/1.5 sans-serif; text-align: center; padding-top: 380px; }
+  #msg b { display: block; font-size: 52px; margin-bottom: 18px; }
+  #msg small { display: block; margin-top: 30px; font-size: 26px; color: #8a8a86; }
+</style>
+</head>
+<body>
+<iframe id="app" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<div id="msg"><b>No internet connection</b>Check the TV's network, then press OK to try again.<small>Press Back to exit</small></div>
+<script>
+(function () {
+  var URL_ = '__DROP_URL__';
+  var PLATFORM = '__PLATFORM__';      // tizen | webos
+  var frame = document.getElementById('app');
+  var msg = document.getElementById('msg');
+  var origin = URL_.replace(/^(https?:\/\/[^\/]+).*$/, '$1');
+  var loaded = false;
+
+  function src() {
+    return URL_ + (URL_.indexOf('?') === -1 ? '?' : '&') + 'tv=1&app=' + PLATFORM;
+  }
+
+  function exitApp() {
+    try { if (window.tizen) { tizen.application.getCurrentApplication().exit(); return; } } catch (e) {}
+    try { if (window.webOS && webOS.platformBack) { webOS.platformBack(); return; } } catch (e) {}
+    try { window.close(); } catch (e) {}
+  }
+
+  function showOffline() {
+    loaded = false;
+    frame.style.display = 'none';
+    msg.style.display = 'block';
+  }
+
+  function load() {
+    msg.style.display = 'none';
+    frame.style.display = 'block';
+    loaded = false;
+    frame.src = src();
+    // If the site hasn't answered in 25s, assume the network is down
+    setTimeout(function () { if (!loaded && !navigator.onLine) showOffline(); }, 25000);
+  }
+
+  frame.onload = function () {
+    loaded = true;
+    try { frame.focus(); frame.contentWindow.focus(); } catch (e) {}
+  };
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== origin || !e.data) return;
+    if (e.data === 'drop:exit' || e.data.type === 'drop:exit') exitApp();
+    if (e.data === 'drop:ready' || e.data.type === 'drop:ready') loaded = true;
+  });
+
+  // Only reaches here when the frame doesn't have focus (offline screen, or
+  // focus slipped out of the frame) — keep the remote working either way.
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    if (k === 10009 || k === 461 || k === 27) {       // Back (Tizen / webOS / Esc)
+      e.preventDefault();
+      if (msg.style.display === 'block') exitApp();
+      else { try { frame.contentWindow.focus(); } catch (x) {} }
+    } else if (k === 13 && msg.style.display === 'block') {
+      load();
+    } else if (!loaded) {
+      return;
+    } else {
+      try { frame.contentWindow.focus(); } catch (x) {}
+    }
+  });
+
+  window.addEventListener('offline', showOffline);
+  window.addEventListener('online', function () { if (msg.style.display === 'block') load(); });
+
+  // Tizen: make sure the remote's Back reaches us (it does by default on most models)
+  try { if (window.tizen && tizen.tvinputdevice) tizen.tvinputdevice.registerKey('Back'); } catch (e) {}
+  // webOS: re-sync when the app comes back from the background
+  document.addEventListener('webOSRelaunch', function () { try { frame.contentWindow.focus(); } catch (e) {} });
+
+  if (navigator.onLine === false) showOffline(); else load();
+})();
+</script>
+</body>
+</html>

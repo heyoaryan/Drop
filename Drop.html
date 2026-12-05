@@ -1573,7 +1573,9 @@ function isTouchDevice() {
 }
 
 function joinUrl(code) {
-  return location.origin + location.pathname + location.search.replace(/[?&]tv=[01]/, '') + '#' + code;
+  // Strip TV-app-only params so the link/QR a phone gets opens the normal site
+  const q = location.search.replace(/[?&](tv|app)=[^&]*/g, '').replace(/^&/, '?');
+  return location.origin + location.pathname + (q === '?' ? '' : q) + '#' + code;
 }
 
 // Keyboard vs mouse: only show focus rings when navigating by keys / remote
@@ -2125,6 +2127,10 @@ $('fl').onchange = e => {
 
 // ── Download / delete ───────────────────────────────────────────────────────
 async function download(item) {
+  // Inside the Android TV app: hand the file to the system download manager
+  if (window.DropNative && window.DropNative.download) {
+    try { window.DropNative.download(item.url, item.name || 'drop-file'); say('Downloading to Downloads…', 2500); return; } catch (e) {}
+  }
   say('Downloading…');
   try {
     const res = await fetch(item.url);
@@ -2503,6 +2509,21 @@ function textFieldWantsKey(el, dir) {
   return false;
 }
 
+// Which packaged TV app (if any) is hosting this page: android | webos | tizen
+const TV_APP = (/[?&]app=(android|webos|tizen)\b/.exec(location.search) || [])[1] || '';
+
+function exitTvApp() {
+  // Samsung / LG app shell hosts us in a frame: ask it to close the app
+  try { if (window.parent && window.parent !== window) { window.parent.postMessage('drop:exit', '*'); return; } } catch (e) {}
+  try { if (window.webOS && window.webOS.platformBack) { window.webOS.platformBack(); return; } } catch (e) {}
+  try { if (window.tizen) { window.tizen.application.getCurrentApplication().exit(); return; } } catch (e) {}
+  try { window.close(); } catch (e) {}
+}
+
+// Native wrappers (Android TV app) call this on the remote's Back key.
+// Returns true if the page handled it, false if the app should exit.
+window.__dropBack = () => handleBack(true);
+
 function handleBack(isRemoteBack) {
   if (closeLightbox()) return true;
   if (!$('inv-modal').classList.contains('hide')) { closeInvite(); return true; }
@@ -2519,6 +2540,7 @@ document.addEventListener('keydown', e => {
   const remoteBack = !!BACK_CODES[kc] || e.key === 'GoBack' || e.key === 'BrowserBack';
   if (remoteBack || e.key === 'Escape' || e.key === 'Esc' || kc === 27) {
     if (handleBack(remoteBack)) { e.preventDefault(); e.stopPropagation(); }
+    else if (remoteBack && (TV_APP === 'webos' || TV_APP === 'tizen')) { e.preventDefault(); exitTvApp(); }
     return;
   }
   const dir = DIRS[e.key] || DIRS[kc];

@@ -1,0 +1,142 @@
+name: TV apps
+
+# Builds the installable TV apps:
+#   • Android TV / Google TV / Fire TV  → Drop-TV-*.apk
+#   • LG webOS                          → *.ipk
+#   • Samsung Tizen                     → folder zip (sign in Tizen Studio → .wgt)
+# Download them from the run's "Artifacts", or from Releases when you push a tag like v1.0.0.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Site URL to open (leave empty to use tv/app-url.txt)'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  DROP_URL: ${{ github.event.inputs.url }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check site URL
+        run: |
+          URL="${DROP_URL:-$(tr -d ' \r\n' < tv/app-url.txt)}"
+          if [[ "$URL" == *YOUR-DROP-URL* || "$URL" != https://* ]]; then
+            echo "::error file=tv/app-url.txt::Put your live Drop site URL (https://...) in tv/app-url.txt"
+            exit 1
+          fi
+          echo "Building TV apps for: $URL"
+      - id: v
+        name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="1.0.${{ github.run_number }}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$(date +%s | cut -c1-9)" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "DROP_KEYSTORE=$RUNNER_TEMP/release.jks"
+              echo "DROP_KEYSTORE_PASSWORD=$KS_PASS"
+              echo "DROP_KEY_ALIAS=${KS_ALIAS:-drop}"
+            } >> "$GITHUB_ENV"
+            echo "Signing with your release key."
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret — APK is signed with a temporary key. It installs fine, but to UPDATE it later the TV must uninstall the old one first. See tv/README.md → 'Signing key'."
+          fi
+
+      - name: Build APK
+        working-directory: tv/android
+        env:
+          VERSION_NAME: ${{ needs.check.outputs.version }}
+          VERSION_CODE: ${{ needs.check.outputs.code }}
+        run: gradle --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Drop-AndroidTV-APK
+          path: tv/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  lg-webos:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install -g @webos-tools/cli
+      - name: Build .ipk
+        env:
+          VERSION_NAME: ${{ needs.check.outputs.version }}
+        run: bash tv/build-tv.sh webos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Drop-LG-webOS-IPK
+          path: tv/dist/*.ipk
+          if-no-files-found: error
+
+  samsung-tizen:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Tizen app folder
+        env:
+          VERSION_NAME: ${{ needs.check.outputs.version }}
+        run: bash tv/build-tv.sh tizen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Drop-Samsung-Tizen-folder
+          path: tv/dist/Drop-Tizen-app.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, lg-webos, samsung-tizen]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          body: |
+            **Install Drop on your TV** — full guide: tv/README.md
+            • Android TV / Google TV / Mi / OnePlus / Sony / TCL / Fire TV → `Drop-TV-*.apk`
+            • LG TV → `*.ipk` (Developer Mode app)
+            • Samsung TV → `Drop-Tizen-app.zip` (sign in Tizen Studio)

@@ -27,3 +27,12 @@ node_modules/
 generate-icons.js
 package.json
 package-lock.json
+
+# TV app build output
+tv/dist/
+tv/android/.gradle/
+tv/android/build/
+tv/android/app/build/
+tv/android/local.properties
+*.jks
+*.keystore

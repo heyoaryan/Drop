@@ -283,6 +283,16 @@ Open the site in the TV's browser — TVs are detected automatically (add `?tv=1
 
 > If a TV is very old (Chromium older than ~58, roughly pre-2018 models), Drop shows a "browser too old" message instead of a blank screen.
 
+### Install as a TV app
+
+Drop also ships as an installable TV app — icon on the TV home screen, full-screen, remote-friendly:
+
+- **Android TV / Google TV / Fire TV** → `.apk`
+- **LG webOS** → `.ipk`
+- **Samsung Tizen** → `.wgt`
+
+Put your live site URL in `tv/app-url.txt` and push — the **TV apps** GitHub Action builds the files. Install steps for every TV: **[tv/README.md](tv/README.md)**.
+
 ---
 
 ## Credential Security

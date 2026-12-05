@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ── The website this app opens. Change it in ONE place: tv/app-url.txt ──
+def appUrl = (System.getenv('DROP_URL') ?: rootProject.file('../app-url.txt').text).trim()
+if (!appUrl.endsWith('/') && !appUrl.contains('?') && !appUrl.endsWith('.html')) appUrl += '/'
+
+// Version: CI passes the run number so every build can upgrade the last one
+def vCode = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+def vName = System.getenv('VERSION_NAME') ?: '1.0.' + vCode
+
+// Release signing from env (CI secrets or tv/android/build.sh). Falls back to debug key.
+def ksFile = System.getenv('DROP_KEYSTORE')
+def hasReleaseKey = ksFile && new File(ksFile).exists()
+
+android {
+    namespace 'app.drop.tv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.drop.tv'
+        minSdk 21          // Android TV 5.0+ (covers almost every Android/Google/Fire TV)
+        targetSdk 35
+        versionCode vCode
+        versionName vName
+        buildConfigField 'String', 'APP_URL', '"' + appUrl.replace('"', '') + '"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile file(ksFile)
+                storePassword System.getenv('DROP_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('DROP_KEY_ALIAS') ?: 'drop'
+                keyPassword System.getenv('DROP_KEY_PASSWORD') ?: System.getenv('DROP_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "Drop-TV-${variant.versionName}-${variant.buildType.name}.apk"
+        }
+    }
+}

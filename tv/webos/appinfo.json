@@ -1,0 +1,16 @@
+{
+  "id": "app.drop.tv",
+  "version": "1.0.0",
+  "vendor": "Drop",
+  "type": "web",
+  "main": "index.html",
+  "title": "Drop",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#161616",
+  "iconColor": "#161616",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "transparent": false
+}
