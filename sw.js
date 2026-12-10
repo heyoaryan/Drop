@@ -8,13 +8,13 @@
 //
 // Bump VERSION whenever this file's logic changes.
 
-const VERSION = 'v3';
+const VERSION = 'v5';
 const SHELL_CACHE = 'drop-shell-' + VERSION;
 const RUNTIME_CACHE = 'drop-runtime-' + VERSION;
 
 // Relative to this file, so it also works when hosted under a sub-path
 const SHELL_ASSETS = [
-  'Drop.html',
+  './',
   'manifest.json',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -84,7 +84,7 @@ async function networkFirst(request) {
   } catch (e) {
     const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
-    const shell = await cache.match('Drop.html');
+    const shell = await cache.match('./');
     if (shell) return shell;
     return new Response('Offline — please reconnect', {
       status: 503,

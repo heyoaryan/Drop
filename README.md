@@ -2,7 +2,9 @@
 
 # Drop
 
-**Instantly share text, photos, and PDFs — no accounts, no apps, no WhatsApp.**
+**Share text, photos and PDFs between your devices — instantly, with just a 4-digit code.**
+
+A **Veducore** product · Live at **[drop.veducore.com](https://drop.veducore.com)**
 
 A zero-friction, room-based sharing tool that works in any browser.  
 Open a session, share a 4-digit code, and everything syncs in real time.
@@ -127,7 +129,7 @@ card shown card shown
 ### Session Lifecycle
 
 ```
-User opens Drop.html
+User opens drop.veducore.com
         │
         ├─ URL has #XXXX? ──────────────► auto-join session XXXX
         │
@@ -193,7 +195,7 @@ RLS Policies — fully public, no auth required:
 | Feature | How |
 |---|---|
 | 4-digit session codes | Randomly generated (`Math.random`) or typed manually |
-| Deep link routing | `Drop.html#1234` auto-joins session 1234 on load |
+| Deep link routing | `drop.veducore.com/#1234` auto-joins session 1234 on load |
 | Realtime sync | Supabase WebSocket channel, sub-50ms latency |
 | Image compression | HTML5 Canvas, JPEG 75%, max 1400px — ~80% size reduction |
 | File sharing | PDFs, docs, ZIPs up to 50 MB via Supabase Storage |
@@ -213,12 +215,16 @@ RLS Policies — fully public, no auth required:
 
 ```
 Drop/
-├── Drop.html           # Entire app — single self-contained HTML file
+├── index.html          # Entire app — single self-contained HTML file
+├── Drop.html           # Redirects old /Drop.html links to /
 ├── config.js           # Your Supabase credentials  ← gitignored
 ├── config.example.js   # Safe template to copy from
 ├── schema.sql          # Run once in Supabase SQL Editor
-├── privacy.html        # Privacy & security info page
-├── working.html        # How it works page
+├── privacy.html        # Privacy overview + full Privacy Policy  (/privacy)
+├── terms.html          # Terms of Service                         (/terms)
+├── working.html        # How it works page                        (/working)
+├── vercel.json         # Clean URLs, security headers, old-domain redirect
+├── robots.txt / sitemap.xml / .well-known/security.txt
 ├── .gitignore          # Keeps config.js out of git
 └── README.md           # This file
 ```
@@ -250,7 +256,7 @@ window.SUPABASE_CONFIG = {
 ```
 
 > `config.js` is gitignored and will never be committed.  
-> The deployed `Drop.html` also carries the public anon key inline (`window.SUPABASE_CONFIG`), which is safe — access is controlled by RLS.
+> The deployed `index.html` also carries the public anon key inline (`window.SUPABASE_CONFIG`), which is safe — access is controlled by RLS.
 
 ---
 
@@ -261,12 +267,21 @@ Drop is a fully static site — no build step, no server.
 **Netlify / Vercel (recommended)**
 1. Push the repo to GitHub — `config.js` stays out of git automatically
 2. Connect on Netlify or Vercel, set publish directory to `/`
-3. Make sure `window.SUPABASE_CONFIG` in `Drop.html` points at your project
+3. Make sure `window.SUPABASE_CONFIG` in `index.html` points at your project
+
+**Custom domain — drop.veducore.com (production)**
+1. Vercel → Project → Settings → **Domains** → add `drop.veducore.com`
+2. At the DNS provider for `veducore.com` add a record:
+   `CNAME   drop   →   cname.vercel-dns.com`
+3. Wait for Vercel to show **Valid Configuration** (SSL is issued automatically)
+4. `vercel.json` already 308-redirects `dropinstantshare.vercel.app` → `drop.veducore.com`
+   for normal visitors. Requests from the installed TV apps (`?app=…`) are **not**
+   redirected, so TV apps built against the old URL keep working until they are updated.
 
 **GitHub Pages**
 1. Push to GitHub
 2. Settings → Pages → Deploy from branch → main / root
-3. Open at `https://<you>.github.io/<repo>/Drop.html`
+3. Open at `https://<you>.github.io/<repo>/`
 
 **Any static host (S3, Cloudflare Pages, etc.)**  
 Upload everything except `config.js`.
@@ -306,8 +321,13 @@ Put your live site URL in `tv/app-url.txt` and push — the **TV apps** GitHub A
 
 ## Privacy
 
-- Sessions are ephemeral — no user accounts, no tracking, no analytics
+- No user accounts, no tracking, no analytics
 - Data is tied only to a 4-digit code, not to any identity
 - Files are stored in a public Supabase Storage bucket — anyone with the URL can access them
 - You can delete any item from the feed at any time
-- Full details on the [Privacy & Security](privacy.html) page
+- Items stay until someone deletes them (there is no automatic expiry yet)
+- Full details: [Privacy Policy](https://drop.veducore.com/privacy) · [Terms of Service](https://drop.veducore.com/terms)
+
+---
+
+© 2026 Veducore. Drop is a Veducore product.

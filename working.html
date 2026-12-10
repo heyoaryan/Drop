@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>How Drop Works — Architecture</title>
+<title>How Drop Works — Drop by Veducore</title>
+<meta name="description" content="How Drop by Veducore moves text, photos and files between devices in real time with a 4-digit code.">
+<link rel="canonical" href="https://drop.veducore.com/working">
+<meta property="og:title" content="How Drop Works — Drop by Veducore">
+<meta property="og:url" content="https://drop.veducore.com/working">
+<meta property="og:site_name" content="Drop by Veducore">
+<meta property="og:image" content="https://drop.veducore.com/icons/icon-512.png">
+<meta name="theme-color" content="#161616">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -658,21 +667,25 @@ header.top-nav {
   .tech-card { padding: 14px 14px; }
   .tech-card li { font-size: 12.5px; }
 }
+.site-foot { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 16px; margin-top:14px; font-size:13px; }
+.site-foot a { color: var(--mut); text-decoration: none; }
+.site-foot a:hover { color: var(--tx); }
 </style>
+<link rel="stylesheet" href="legal.css">
 </head>
-<body>
+<body class="doc-page">
 
 <!-- ── Nav ── -->
 <header class="top-nav">
   <div class="wrap">
     <div class="nav-inner">
-      <a href="Drop.html" class="brand">
+      <a href="./" class="brand">
         Drop
         <span class="brand-badge">Architecture</span>
       </a>
       <div class="nav-actions">
-        <a href="privacy.html" class="nav-link">Privacy &amp; Security</a>
-        <a href="Drop.html" class="back-btn">
+        <a href="privacy.html" class="nav-link">Privacy</a>
+        <a href="./" class="back-btn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
           Back to Drop
         </a>
@@ -683,40 +696,48 @@ header.top-nav {
 
 <main class="wrap">
 
-  <!-- ══════════════════════════════════════
-       HERO
-  ══════════════════════════════════════ -->
-  <section class="hero">
-
-    <div class="lightning-wrap">
-      <div class="lightning-ring-2"></div>
-      <div class="lightning-ring-1"></div>
-      <div class="lightning-glow"></div>
-      <div class="lightning-core">
-        <svg width="40" height="40" viewBox="0 0 24 24"
-             fill="none" stroke="currentColor" stroke-width="2.2"
-             stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-        </svg>
-      </div>
+  <header class="doc-hero">
+    <div>
+      <div class="eyebrow">How it works · Drop by Veducore</div>
+      <h1>How Drop works</h1>
+      <p class="lead">A look under the hood of Drop, a <b>Veducore</b> product: how a 4-digit code links your devices, and how text, photos and files reach the other screen in real time — no app, no account.</p>
+      <div class="doc-chips"><span class="doc-chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>~4 min read</span><span class="doc-chip"><b>Realtime</b> WebSocket sync</span><span class="doc-chip"><b>Any device</b> browser · phone · TV</span></div>
     </div>
-
-    <div class="hero-text">
-      <h1>How Drop Works Under The Hood</h1>
-      <p>A technical breakdown of Drop's instant, cross-device transfer pipeline — no apps, no accounts, no phone numbers required.</p>
-      <div class="pill-grid">
-        <div class="sec-pill"><span class="dot"></span>WebSocket Realtime</div>
-        <div class="sec-pill"><span class="dot"></span>~38ms Latency</div>
-        <div class="sec-pill"><span class="dot"></span>No Backend Code</div>
-        <div class="sec-pill"><span class="dot"></span>Zero Dependencies</div>
+    <aside class="glance" aria-label="In 3 steps">
+      <div class="glance-head">
+        <div class="glance-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+        <div><b>In 3 steps</b><span>From your phone to any screen</span></div>
       </div>
-    </div>
-  </section>
+      <ul>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Open Drop and tap <b>Start new session</b> — you get a 4-digit code</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>On the other device, enter the code or scan the QR</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Send text, photos or PDFs — they appear on both screens instantly</span></li>
+          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Works across networks: phone on 4G, laptop on Wi-Fi, TV at home</span></li>
+      </ul>
+    </aside>
+  </header>
 
-  <!-- ══════════════════════════════════════
-       INTRO / WHY IT WORKS THIS WAY
-  ══════════════════════════════════════ -->
-  <section class="intro-box">
+  <div class="doc-body">
+    <aside class="doc-side">
+      <details class="toc">
+        <summary>On this page <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg></summary>
+        <ol>
+          <li><a href="#why"><span class="n">01</span><span>Why this architecture</span></a></li>
+          <li><a href="#flow"><span class="n">02</span><span>Transfer path</span></a></li>
+          <li><a href="#pipeline"><span class="n">03</span><span>The 5-step pipeline</span></a></li>
+          <li><a href="#compare"><span class="n">04</span><span>Drop vs other tools</span></a></li>
+          <li><a href="#faq"><span class="n">05</span><span>FAQ</span></a></li>
+        </ol>
+      </details>
+      <div class="side-card">
+        <b>Questions?</b>
+        Write to Veducore at <a href="mailto:privacy@veducore.com">privacy@veducore.com</a>. We reply within 72 hours.
+        <div class="side-links"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="working.html">How it works</a></div>
+      </div>
+    </aside>
+
+    <div class="doc-main">
+      <section class="intro-box" id="why">
     <h2>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <circle cx="12" cy="12" r="10"/>
@@ -729,7 +750,7 @@ header.top-nav {
       Most file sharing tools require installing an app, creating an account, or sharing a phone number. Drop eliminates all of that by running entirely in the browser, talking directly to <b>Supabase</b> — no intermediate server, no backend code to maintain.
     </p>
     <p>
-      The entire app is a single HTML file. Supabase handles the database, real-time WebSocket push, and file storage bucket — everything else runs on your device.
+      The entire app is a single HTML page, with just two small open-source libraries (the Supabase client and a QR-code generator). Supabase handles the database, real-time WebSocket push, and file storage bucket — everything else runs on your device.
     </p>
 
     <div class="tech-grid">
@@ -754,10 +775,7 @@ header.top-nav {
     </div>
   </section>
 
-  <!-- ══════════════════════════════════════
-       DATA FLOW
-  ══════════════════════════════════════ -->
-  <section class="flow-box">
+      <section class="flow-box" id="flow">
     <div class="flow-box-title">End-to-End Transfer Path</div>
     <div class="flow-box-sub">How a file travels from your phone to your laptop</div>
 
@@ -790,10 +808,7 @@ header.top-nav {
     </div>
   </section>
 
-  <!-- ══════════════════════════════════════
-       5-STEP PIPELINE
-  ══════════════════════════════════════ -->
-  <h2 class="section-title">The <span>5-Step</span> Sync Pipeline</h2>
+      <h2 class="section-title" id="pipeline">The <span>5-Step</span> Sync Pipeline</h2>
   <div class="steps-grid">
 
     <div class="step-pillar">
@@ -862,10 +877,7 @@ header.top-nav {
 
   </div>
 
-  <!-- ══════════════════════════════════════
-       COMPARISON TABLE
-  ══════════════════════════════════════ -->
-  <section class="matrix-box">
+      <section class="matrix-box" id="compare">
     <h3>Drop vs Traditional Methods</h3>
     <div class="matrix-box-sub">How Drop stacks up against the tools people already use</div>
     <div class="table-scroll">
@@ -914,10 +926,7 @@ header.top-nav {
     </div>
   </section>
 
-  <!-- ══════════════════════════════════════
-       FAQ
-  ══════════════════════════════════════ -->
-  <h2 class="section-title">Frequently Asked <span>Questions</span></h2>
+      <h2 class="section-title" id="faq">Frequently Asked <span>Questions</span></h2>
   <div class="faq-list">
 
     <div class="faq-item open">
@@ -926,7 +935,7 @@ header.top-nav {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
       <div class="faq-a">
-        On a normal Wi-Fi or mobile connection, items appear on the receiving device in under a second. The Supabase Realtime WebSocket push averages ~38ms. Upload speed depends on file size and your connection.
+        On a normal Wi-Fi or mobile connection, text appears on the other device almost instantly — usually well under a second — because it is pushed over an open WebSocket instead of being polled. Photos and files take as long as your connection needs to upload them.
       </div>
     </div>
 
@@ -961,15 +970,18 @@ header.top-nav {
     </div>
 
   </div>
-
-  <!-- ── Bottom CTA ── -->
-  <div class="bottom-cta">
-    <a href="Drop.html" class="start-btn">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-      Open Drop &amp; Try It Out
-    </a>
-    <div class="footer-cr">© 2026 Drop — Built for easy &amp; private work</div>
+    </div>
   </div>
+
+  <div class="doc-cta">
+    <div><b>Ready to share something?</b><span>Open Drop, get a 4-digit code, and send it to any device.</span></div>
+    <a href="./" class="start-btn">Open Drop <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></a>
+  </div>
+
+  <footer class="doc-foot">
+    <div class="brandline">© 2026 <b>Drop</b> by <b>Veducore</b></div>
+    <nav aria-label="Footer"><a href="./">Open Drop</a><a href="working.html" aria-current="page">How it Works</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://veducore.com">Veducore</a></nav>
+  </footer>
 
 </main>
 
@@ -984,5 +996,35 @@ document.querySelectorAll('.faq-item').forEach(item => {
 });
 </script>
 
+<script>
+// Contents: always open on wide screens, collapsible on phones
+(function () {
+  var toc = document.querySelector('.toc');
+  var mq = matchMedia('(min-width: 901px)');
+  function sync() { if (mq.matches) toc.open = true; }
+  sync();
+  mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync);
+  toc.querySelector('summary').addEventListener('click', function (e) { if (mq.matches) e.preventDefault(); });
+  toc.querySelectorAll('a').forEach(function (a) {
+    a.addEventListener('click', function () { if (!mq.matches) toc.open = false; });
+  });
+
+  // Scroll-spy: highlight the section being read
+  var links = {};
+  toc.querySelectorAll('a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  var targets = Object.keys(links).map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  function update() {
+    var y = 120, current = targets[0];
+    for (var i = 0; i < targets.length; i++) {
+      if (targets[i].getBoundingClientRect().top - y <= 0) current = targets[i]; else break;
+    }
+    if ((innerHeight + scrollY) >= document.documentElement.scrollHeight - 4) current = targets[targets.length - 1];
+    Object.keys(links).forEach(function (id) { links[id].classList.toggle('active', current && id === current.id); });
+  }
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
+})();
+</script>
 </body>
 </html>

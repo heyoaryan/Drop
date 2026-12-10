@@ -18,7 +18,7 @@ Drop ko TV pe **asli app** ki tarah install karo: home screen pe icon aata hai, 
 `tv/app-url.txt` kholo aur placeholder hata ke apni live site ka URL daalo:
 
 ```
-https://your-drop-site.vercel.app/
+https://drop.veducore.com/
 ```
 
 Bas yahi ek jagah hai. Android, LG, Samsung — teeno isi se URL lete hain.

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Samsung Smart TV (Tizen) app. Build with:  ./tv/build-tv.sh  -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="https://drop.app/tv" version="1.0.0" viewmodes="maximized">
+        id="https://drop.veducore.com/tv" version="1.0.0" viewmodes="maximized">
     <tizen:application id="DropShareT.Drop" package="DropShareT" required_version="2.3"/>
     <name>Drop</name>
+    <author href="https://veducore.com">Veducore</author>
     <description>Instantly share text, photos and PDFs between your phone and TV.</description>
     <content src="index.html"/>
     <icon src="icon.png"/>

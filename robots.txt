@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /tv/
+
+Sitemap: https://drop.veducore.com/sitemap.xml

@@ -1,8 +1,9 @@
 {
-  "name": "Drop — Instant Share",
+  "id": "/Drop.html",
+  "name": "Drop by Veducore",
   "short_name": "Drop",
-  "description": "Instantly share text, photos, and PDFs across devices. No login, no WhatsApp.",
-  "start_url": "/Drop.html",
+  "description": "Instantly share text, photos and PDFs across devices with a 4-digit code. No login, no app. A Veducore product.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#161616",
@@ -74,7 +75,7 @@
       "name": "New Session",
       "short_name": "New",
       "description": "Start a new Drop session instantly",
-      "url": "/Drop.html",
+      "url": "/",
       "icons": [
         {
           "src": "icons/icon-96.png",
