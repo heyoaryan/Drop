@@ -775,6 +775,35 @@ textarea {
   color: var(--mut);
 }
 
+/* Camera */
+.modal.cam { max-width: 640px; overflow: hidden; }
+.cam-stage {
+  position: relative;
+  background: #000;
+  aspect-ratio: 4 / 3;
+  max-height: 65vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cam-stage video, .cam-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cam-stage video.mirror { transform: scaleX(-1); }
+.cam-msg {
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  transform: translateY(-50%);
+  padding: 0 24px;
+  text-align: center;
+  color: #fff;
+  font-size: 14px;
+  opacity: .85;
+}
+
 /* Drag & Drop Overlay */
 #dropzone {
   position: fixed;
@@ -1434,6 +1463,11 @@ html:not(.tv) .tv-only { display: none !important; }
   <div id="msg" role="status" aria-live="polite"></div>
   <div class="comp">
     <div class="menu hide" id="mn">
+      <label tabindex="0" data-for="cm" class="no-tv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        Camera
+        <input id="cm" type="file" accept="image/*" capture="environment" hidden tabindex="-1">
+      </label>
       <label tabindex="0" data-for="ph">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
         Photo
@@ -1468,6 +1502,27 @@ html:not(.tv) .tv-only { display: none !important; }
     <div class="modal-foot">
       <button class="ghost no-tv" id="inv-copy">Copy link</button>
       <button class="solid" id="inv-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Camera (desktop / laptop webcams; phones use the native camera) -->
+<div id="cam-modal" class="modal-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="cam-title">
+  <div class="modal cam">
+    <div class="modal-head">
+      <h2 id="cam-title">Take a photo</h2>
+      <button class="txtb" id="cam-close" aria-label="Close" style="font-size:20px;line-height:1">✕</button>
+    </div>
+    <div class="cam-stage">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <img id="cam-shot" class="hide" alt="Captured photo">
+      <div id="cam-msg" class="cam-msg hide"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost hide" id="cam-flip">Flip</button>
+      <button class="ghost hide" id="cam-retake">Retake</button>
+      <button class="solid" id="cam-snap">Capture</button>
+      <button class="solid hide" id="cam-send">Send</button>
     </div>
   </div>
 </div>
@@ -2078,6 +2133,140 @@ $('ph').onchange = e => {
   if (f) processUpload(f, true);
   e.target.value = '';
 };
+$('cm').onchange = e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) processUpload(f, true);
+  e.target.value = '';
+};
+
+// ── Camera ──────────────────────────────────────────────────────────────────
+// Phones/tablets: the native camera opens through <input capture>.
+// Laptops/desktops ignore `capture`, so we show a live webcam preview instead.
+const CAM = { stream: null, facing: 'user', blob: null, shotUrl: '' };
+const canWebcam = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext !== false;
+
+$('cm').addEventListener('click', e => {
+  if (isTouchDevice() || !canWebcam()) return; // let the native camera / picker open
+  e.preventDefault();
+  $('mn').classList.add('hide');
+  openCamera();
+});
+
+function camMsg(text) {
+  $('cam-msg').textContent = text || '';
+  $('cam-msg').classList.toggle('hide', !text);
+}
+
+function stopCamStream() {
+  if (CAM.stream) CAM.stream.getTracks().forEach(tr => tr.stop());
+  CAM.stream = null;
+  $('cam-video').srcObject = null;
+}
+
+function camShowLive() {
+  CAM.blob = null;
+  if (CAM.shotUrl) { URL.revokeObjectURL(CAM.shotUrl); CAM.shotUrl = ''; }
+  $('cam-shot').classList.add('hide');
+  $('cam-shot').removeAttribute('src');
+  $('cam-video').classList.remove('hide');
+  $('cam-retake').classList.add('hide');
+  $('cam-send').classList.add('hide');
+  $('cam-snap').classList.remove('hide');
+}
+
+async function startCamStream() {
+  stopCamStream();
+  camMsg('Starting camera…');
+  $('cam-snap').disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: CAM.facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    if ($('cam-modal').classList.contains('hide')) { stream.getTracks().forEach(tr => tr.stop()); return; }
+    CAM.stream = stream;
+    const v = $('cam-video');
+    v.srcObject = stream;
+    const settings = stream.getVideoTracks()[0].getSettings ? stream.getVideoTracks()[0].getSettings() : {};
+    v.classList.toggle('mirror', (settings.facingMode || CAM.facing) !== 'environment');
+    try { await v.play(); } catch (e) {}
+    camMsg('');
+    $('cam-snap').disabled = false;
+    $('cam-snap').focus();
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      $('cam-flip').classList.toggle('hide', devs.filter(d => d.kind === 'videoinput').length < 2);
+    } catch (e) {}
+  } catch (err) {
+    console.error('Camera error:', err);
+    const n = err && err.name;
+    camMsg(n === 'NotAllowedError' || n === 'SecurityError'
+      ? 'Camera permission was denied. Allow camera access in your browser settings and try again.'
+      : n === 'NotFoundError' || n === 'OverconstrainedError'
+        ? 'No camera found on this device.'
+        : 'Could not start the camera.');
+  }
+}
+
+function openCamera() {
+  $('cam-modal').classList.remove('hide');
+  camShowLive();
+  startCamStream();
+}
+
+function closeCamera() {
+  if ($('cam-modal').classList.contains('hide')) return false;
+  stopCamStream();
+  camShowLive();
+  camMsg('');
+  $('cam-modal').classList.add('hide');
+  $('pl').focus();
+  return true;
+}
+
+$('cam-snap').onclick = () => {
+  const v = $('cam-video');
+  if (!CAM.stream || !v.videoWidth) return;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  c.toBlob(blob => {
+    if (!blob) { camMsg('Could not capture the photo.'); return; }
+    CAM.blob = blob;
+    CAM.shotUrl = URL.createObjectURL(blob);
+    $('cam-shot').src = CAM.shotUrl;
+    $('cam-shot').classList.remove('hide');
+    $('cam-video').classList.add('hide');
+    $('cam-snap').classList.add('hide');
+    $('cam-retake').classList.remove('hide');
+    $('cam-send').classList.remove('hide');
+    $('cam-send').focus();
+  }, 'image/jpeg', 0.92);
+};
+$('cam-retake').onclick = () => { camShowLive(); $('cam-snap').focus(); };
+$('cam-flip').onclick = () => {
+  CAM.facing = CAM.facing === 'user' ? 'environment' : 'user';
+  camShowLive();
+  startCamStream();
+};
+$('cam-send').onclick = () => {
+  if (!CAM.blob) return;
+  const d = new Date();
+  const pad = n => (n < 10 ? '0' : '') + n;
+  const name = 'photo-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' +
+    pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.jpg';
+  const blob = CAM.blob;
+  let file;
+  try { file = new File([blob], name, { type: 'image/jpeg' }); }
+  catch (e) { file = blob; file.name = name; }
+  closeCamera();
+  processUpload(file, true);
+};
+$('cam-close').onclick = closeCamera;
+$('cam-modal').addEventListener('click', e => { if (e.target === $('cam-modal')) closeCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeCamera(); });
+
 $('fl').onchange = e => {
   const f = e.target.files && e.target.files[0];
   if (f) processUpload(f, /^image\//.test(f.type));
@@ -2368,6 +2557,7 @@ const BACK_CODES = { 461: 1, 10009: 1, 166: 1 }; // webOS, Tizen, generic Browse
 function layerRoot() {
   if (!$('lb').classList.contains('hide')) return $('lb');
   if (!$('inv-modal').classList.contains('hide')) return $('inv-modal');
+  if (!$('cam-modal').classList.contains('hide')) return $('cam-modal');
   if (appVisible()) return $('app');
   if (!$('home').classList.contains('hide')) return $('home');
   return document.body;
@@ -2486,6 +2676,7 @@ window.__dropBack = () => handleBack(true);
 function handleBack(isRemoteBack) {
   if (closeLightbox()) return true;
   if (!$('inv-modal').classList.contains('hide')) { closeInvite(); return true; }
+  if (closeCamera()) return true;
   if (!$('mn').classList.contains('hide')) { $('mn').classList.add('hide'); $('pl').focus(); return true; }
   if (isRemoteBack && S.code) { leave(false); return true; }
   if (isRemoteBack && !$('jr').classList.contains('hide')) {
@@ -2513,7 +2704,7 @@ document.addEventListener('keydown', e => {
 // Keep Tab focus inside open dialogs
 document.addEventListener('focusin', e => {
   const layer = layerRoot();
-  if ((layer === $('lb') || layer === $('inv-modal')) && !layer.contains(e.target)) {
+  if ((layer === $('lb') || layer === $('inv-modal') || layer === $('cam-modal')) && !layer.contains(e.target)) {
     const f = layer.querySelector('button');
     if (f) f.focus();
   }
